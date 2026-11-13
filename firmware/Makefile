@@ -127,7 +127,8 @@ clean:
 #
 # Everything in src/control and src/comms is free of hardware access, so it is
 # compiled for the laptop and run there with the address and undefined
-# behavior sanitizers switched on.
+# behavior sanitizers switched on. The drivers and commands.c are tested too,
+# against fake registers (see further down).
 
 HOST_CFLAGS := -std=c99 -O1 -g -Wall -Wextra -Wshadow -Werror \
                -fsanitize=address,undefined -fno-sanitize-recover=undefined $(INCLUDES) -Itest
@@ -142,6 +143,7 @@ PACKET_SRCS  := $(COMMS)/packet.c
 CONSOLE_SRCS := $(COMMS)/console.c $(COMMS)/cmd.c $(COMMS)/packet.c
 SENSOR_SRCS  := $(CONTROL)/cliff.c $(CONTROL)/gyro_bias.c src/drivers/imu.c
 SIMLOG_SRCS  := $(DRIVE_SRCS) $(CONTROL)/looptime.c $(COMMS)/fmt.c $(COMMS)/report.c
+REPORT_SRCS  := $(COMMS)/report.c $(COMMS)/fmt.c $(CONTROL)/looptime.c $(CONTROL)/fit.c $(CONTROL)/speed.c
 
 $(BUILD)/host/test_units: test/test_units.c $(UNITS_SRCS) $(HOST_HEADERS) | $(BUILD)/host
 	$(HOSTCC) $(HOST_CFLAGS) -Wconversion -o $@ test/test_units.c $(UNITS_SRCS)
@@ -164,13 +166,50 @@ $(BUILD)/host/sim_log: test/sim_log.c $(SIMLOG_SRCS) $(HOST_HEADERS) | $(BUILD)/
 
 sim-log: $(BUILD)/host/sim_log
 
-HOST_TESTS := test_units test_drive_sim test_packet test_console test_sensors
+$(BUILD)/host/test_report: test/test_report.c $(REPORT_SRCS) $(HOST_HEADERS) | $(BUILD)/host
+	$(HOSTCC) $(HOST_CFLAGS) -Wconversion -o $@ test/test_report.c $(REPORT_SRCS)
+
+HOST_TESTS := test_units test_drive_sim test_packet test_console test_sensors test_report
+
+# ---- Driver and command tests against fake registers ---------------------------
+#
+# The register level drivers and commands.c include <avr/io.h>. For these
+# tests that name resolves to test/fake_avr/avr/io.h, which pulls in the real
+# device header for the register layouts and bit masks and then points every
+# register at ordinary memory. A test can set a register, call a driver or an
+# interrupt handler, and check what was written. See the comment in that
+# header for what this cannot show.
+#
+# The device header comes from the device pack, so these tests are skipped on
+# a machine that does not have it.
+
+FAKE_AVR      := -Itest/fake_avr -isystem "$(DFP)/include/avr"
+FAKE_HEADERS  := $(wildcard test/fake_avr/avr/*.h)
+DRIVER_SRCS   := test/fake_avr/fake_avr.c $(sort $(wildcard src/drivers/*.c)) $(CONTROL)/cliff.c $(CONTROL)/gyro_bias.c $(CONTROL)/quad.c
+COMMANDS_SRCS := src/commands.c $(COMMS)/cmd.c $(COMMS)/console.c $(COMMS)/fmt.c $(COMMS)/packet.c $(COMMS)/report.c \
+                 $(CONTROL)/drive.c $(CONTROL)/fit.c $(CONTROL)/looptime.c $(CONTROL)/pi.c $(CONTROL)/speed.c test/fake_avr/fake_avr.c
+
+$(BUILD)/host/test_drv_%: test/test_drv_%.c $(DRIVER_SRCS) $(HOST_HEADERS) $(FAKE_HEADERS) | $(BUILD)/host
+	$(HOSTCC) $(HOST_CFLAGS) $(FAKE_AVR) -o $@ $< $(DRIVER_SRCS)
+
+$(BUILD)/host/test_commands: test/test_commands.c $(COMMANDS_SRCS) $(HOST_HEADERS) $(FAKE_HEADERS) | $(BUILD)/host
+	$(HOSTCC) $(HOST_CFLAGS) $(FAKE_AVR) -o $@ test/test_commands.c $(COMMANDS_SRCS) -lm
+
+# The same command tests again, built the way the SRS-07 test firmware is built.
+$(BUILD)/host/test_commands_cliff_block: test/test_commands.c $(COMMANDS_SRCS) $(HOST_HEADERS) $(FAKE_HEADERS) | $(BUILD)/host
+	$(HOSTCC) $(HOST_CFLAGS) $(FAKE_AVR) -DCLIFF_BLOCK_TEST -o $@ test/test_commands.c $(COMMANDS_SRCS) -lm
+
+ifneq ($(wildcard $(DFP)/include/avr/ioavr128db48.h),)
+HOST_TESTS += test_drv_motion test_drv_uart test_drv_adc_twi test_commands test_commands_cliff_block
+else
+$(info note: AVR-Dx device pack not found, so the driver and command tests are skipped)
+endif
 
 test: $(addprefix $(BUILD)/host/,$(HOST_TESTS))
 	@for t in $(HOST_TESTS); do $(BUILD)/host/$$t || exit 1; done
 	@PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s test -p 'test_*.py'
 
 format:
-	$(CLANG_FORMAT) -i $(foreach dir,$(SRC_DIRS) test,$(wildcard $(dir)/*.c $(dir)/*.h))
+	$(CLANG_FORMAT) -i $(foreach dir,$(SRC_DIRS) test test/fake_avr test/fake_avr/avr,$(wildcard $(dir)/*.c $(dir)/*.h))
 
 -include $(DEPS)
