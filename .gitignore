@@ -8,6 +8,8 @@
 #Build Directories
 [Dd]ebug/
 [Rr]elease/
+firmware/build/
+__pycache__/
 
 #Build Results
 *.o
