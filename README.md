@@ -245,11 +245,35 @@ Roles: M1 [Minwoo Park] handles motion and onboard path planning. M2 [Aliya Abed
 
 ## Sprint Review #1
 
+**November 13, 2026**
+
 ### Last week's progress
+
+This sprint focused on building the firmware and app components needed for our first motor tests. We implemented the AVR128DB48 firmware in C using the peripheral registers directly. A timer interrupt runs every millisecond and schedules the motor control task every 10 ms. The firmware also includes 20 kHz PWM, quadrature encoder decoding and a separate PI controller for each wheel. Through the serial interface, we can request a fixed duty cycle, a speed step or a straight drive and record the wheel speeds and loop timing.
+
+With the basic control code in place, we added the sensor drivers and stopping logic. The ADC scans the four cliff inputs and the FSR divider, with the cliff braking logic inside the ADC interrupt so it does not depend on the main loop. The firmware keeps the motors locked at startup until the cliff inputs are valid and safe. We also added the STOP button handler and configured the LSM6DSOX driver for 104 Hz gyro sampling with a two second stationary bias calibration. These features are implemented in software and still need to be checked with the sensors connected.
+
+We also defined a packet containing one object's position and destination. The receiver checks its checksum before updating the stored coordinates and returns an ACK or NAK. A laptop script can send this packet through USB serial or a configured wireless bridge. The packet format and setup are described in the [upload protocol](firmware/PROTOCOL.md).
+
+On the app side, the prototype accepts a camera or library photo, lets the user adjust the tabletop boundary and detects objects within it. The user can then drag objects to new positions, undo changes and save the resulting layout. This establishes the interaction we need for assigning destinations, although converting those positions into board coordinates and sending them to the robot is still unfinished. The [app README](app/README.md) describes the current implementation.
 
 ### Current state of project
 
+Our hardware currently consists of the board and motor driver setup. We do not yet have an assembled robot for driving across the mat, approaching an edge or pushing a block. The immediate hardware work is therefore to verify firmware loading, serial communication, motor direction, PWM and stopping behavior on the bench. Encoder readings and PI control can be tested once the encoder connections are in place and verified. We still need to record these checks before reporting hardware results.
+
+The software checks provide a starting point for that work. The firmware builds for the AVR128DB48, and the nine available C test suites passed with address and undefined behavior sanitizers enabled. All 37 Python tests also passed. In 500 simulated motor cases using gains calculated from a simulated duty sweep, the longest settling time was 280 ms and the largest overshoot was 6%. Those results support the controller implementation, but the real motors will still need calibration and tuning.
+
+There is also an issue with the test setup that we need to resolve. The full `make test` command references a missing `firmware/test/test_commands.c` file, so the results above were obtained by selecting the existing C suites explicitly. The [firmware guide](firmware/README.md) contains the wiring and measurement procedures for the next stage of testing.
+
+The original Sprint 1 demonstration called for a 500 mm drive, an automatic stop at the board edge and one object coordinate received by the AVR. Those demonstrations remain pending. The app still needs perspective correction using the four corner markers, conversion to millimeters and a connection to the packet sender. We also have not yet measured sensor performance or wireless delivery on the hardware.
+
 ### Next week's plan
+
+Minwoo will first verify the motor setup, check the encoder signals and collect the initial speed and timing logs. He will also restore the missing command tests. Once the drive base is working, the next firmware tasks are odometry using the encoders and gyro, A* planning on a 50 mm grid and a waypoint follower. The push planner will be exercised in a laptop test harness before it is connected to the robot.
+
+Aliya will bring up the cliff sensors and gyro as the hardware becomes available, then calibrate them on the assembled base. She will also prepare the FSR circuit for contact and overload measurements and calibrate the Sharp IR sensor. Kushal will work on the chassis, blade mounting and power wiring while completing the app's board coordinate conversion and connection to the AVR. USB serial will remain available while the wireless connection is being tested.
+
+We plan to use the November 18 work session to integrate these pieces. Assembly, wiring and basic motion tests need to be completed before attempting the planned push demonstration. Our target for the November 20 review is an approach to one block, a push of 150 to 200 mm and a controlled retreat, with logs and measurements showing what worked and what still needs attention.
 
 ## Sprint Review #2
 
