@@ -1,4 +1,5 @@
 #include <stdint.h>
+#include <string.h>
 
 #include "cliff.h"
 #include "config.h"
@@ -23,9 +24,14 @@ static bool data_stopped;
 static uint8_t ctrl2;
 static uint8_t ctrl3;
 static int16_t gyro_raw = 80;
+static int bus_transfers; /* how many transfers the driver has started */
+static int bus_inits;     /* how many times the driver has set the bus up */
+static int bus_delay;     /* twi_task() calls a transfer stays active before it completes */
+static int bus_waited;
 
 void
 twi_init(void) {
+    bus_inits++;
     bus_result = TWI_IDLE;
 }
 
@@ -35,6 +41,7 @@ twi_read_register(uint8_t address, uint8_t reg, uint8_t count, uint32_t now_ms) 
     CHECK_EQ(address, IMU_ADDRESS);
     CHECK(count == 1u || count == 6u);
     CHECK(bus_result != TWI_ACTIVE);
+    bus_transfers++;
     bus_reg = reg;
     bus_read_count = count;
     bus_result = TWI_ACTIVE;
@@ -62,6 +69,11 @@ twi_task(uint32_t now_ms) {
         bus_result = TWI_FAILED;
         return;
     }
+    if (bus_waited < bus_delay) {
+        bus_waited++;
+        return; /* still on the wire */
+    }
+    bus_waited = 0;
     sensor_sequence = now_ms * 104ul / 1000ul;
     if (bus_read_count != 0u) {
         if (bus_reg == 0x0fu) {
@@ -98,6 +110,13 @@ twi_data(uint8_t index) {
 static void
 test_cliff(void) {
     cliff_t s;
+
+    /* Before the first scan nothing is known, so the very first tick already counts as stale. */
+    memset(&s, 0, sizeof s);
+    cliff_init(&s);
+    CHECK(cliff_tick(&s));
+    CHECK((s.latched_mask & CLIFF_STALE_MASK) != 0u);
+
     cliff_init(&s);
     CHECK(!cliff_can_clear(&s));
     for (uint8_t i = 0; i < CLIFF_COUNT; i++) {
@@ -169,6 +188,64 @@ test_bias(void) {
     CHECK(b.ready);
     CHECK_EQ(b.bias_raw, -80);
     CHECK_EQ(gyro_bias_rate_mdps(&b, INT16_MAX), 287411);
+
+    /* Starting again forgets the old bias at once, so no rate is reported from a stale value. */
+    gyro_bias_start(&b, 9000u);
+    CHECK(!b.ready);
+    CHECK_EQ(b.bias_raw, 0);
+    CHECK_EQ(gyro_bias_rate_mdps(&b, 500), 0);
+
+    /* The two seconds count from the start time given, not from zero. */
+    gyro_bias_start(&b, 5000u);
+    for (uint32_t t = 5000u; t < 7000u; t += 5u) {
+        gyro_bias_push(&b, 10, t, true);
+    }
+    CHECK(!b.ready);
+    CHECK_EQ(b.count, 400);
+    gyro_bias_push(&b, 10, 7000u, true);
+    CHECK(b.ready);
+
+    /*
+     * The spread check uses only the samples of the current window. A first
+     * window near -1000 must not make a later quiet window near zero look
+     * noisy. Then a steady offset of 150 counts, which is well inside the
+     * allowed spread even though 150 + 150 is above it.
+     */
+    gyro_bias_start(&b, 0u);
+    gyro_bias_push(&b, -1000, 0u, true);
+    gyro_bias_start(&b, 100u);
+    for (uint32_t t = 100u; t <= 2100u; t += 10u) {
+        gyro_bias_push(&b, (int16_t) ((t / 10u) % 3u), t, true);
+    }
+    CHECK(b.ready);
+    CHECK_EQ(b.bias_raw, 1); /* the mean of 0, 1, 2 repeated, truncated */
+    gyro_bias_start(&b, 0u);
+    for (uint32_t t = 0u; t <= 2000u; t += 10u) {
+        gyro_bias_push(&b, 150, t, true);
+    }
+    CHECK(b.ready);
+    CHECK_EQ(b.bias_raw, 150);
+
+    /*
+     * Samples arriving far faster than the sensor can produce them would
+     * overflow nothing, because the window gives up and starts again once
+     * it holds 1000 samples without having lasted two seconds.
+     */
+    gyro_bias_start(&b, 0u);
+    for (uint32_t t = 0u; t < 1000u; t++) {
+        gyro_bias_push(&b, 5, t, true);
+    }
+    CHECK_EQ(b.count, 1000);
+    CHECK(!b.ready);
+    gyro_bias_push(&b, 5, 1000u, true);
+    CHECK_EQ(b.count, 0);
+    CHECK(!b.ready);
+
+    /* Exactly at the allowed spread is still accepted. One count more restarts the window. */
+    gyro_bias_start(&b, 0u);
+    gyro_bias_push(&b, 0, 0u, true);
+    gyro_bias_push(&b, IMU_CAL_SPREAD_RAW, 10u, true);
+    CHECK_EQ(b.count, 2);
 }
 
 static void
@@ -182,6 +259,15 @@ run_imu(uint32_t start, uint32_t end, bool stationary) {
 
 static void
 test_imu(void) {
+    /* The sensor gets 20 ms to start up before the first transfer. */
+    imu_init();
+    bus_transfers = 0;
+    run_imu(0u, 20u, true); /* 0 to 19 ms */
+    CHECK_EQ(bus_transfers, 0);
+    CHECK_EQ(imu_status()->state, IMU_STARTING);
+    run_imu(20u, 21u, true);
+    CHECK(bus_transfers > 0);
+
     imu_init();
     run_imu(0u, 2000u, true);
     CHECK_EQ(ctrl2, 0x40u);
@@ -197,6 +283,11 @@ test_imu(void) {
     run_imu(2300u, 2320u, false);
     CHECK_EQ(imu_status()->yaw_mdps, 35);
     imu_start_calibration(2320u);
+    /* A restart drops the rate and the ready state immediately, before any new sample. */
+    CHECK_EQ(imu_status()->state, IMU_CALIBRATING);
+    CHECK_EQ(imu_status()->yaw_mdps, 0);
+    CHECK_EQ(imu_status()->bias_z, 0);
+    CHECK_EQ(imu_status()->calibration_samples, 0);
     run_imu(2320u, 5000u, false);
     CHECK_EQ(imu_status()->state, IMU_CALIBRATING);
     CHECK_EQ(imu_status()->calibration_samples, 0);
@@ -205,12 +296,13 @@ test_imu(void) {
     data_stopped = true;
     run_imu(7100u, 7250u, true);
     CHECK_EQ(imu_status()->state, IMU_FAULT);
-    CHECK(imu_status()->errors > 0u);
+    CHECK_EQ(imu_status()->errors, 1); /* one fault so far, counted once */
     CHECK_EQ(imu_status()->yaw_mdps, 0);
     data_stopped = false;
     bus_fail = true;
     run_imu(7250u, 8400u, true);
     CHECK_EQ(imu_status()->state, IMU_FAULT);
+    CHECK(imu_status()->errors >= 2u && imu_status()->errors < 10u); /* it retries about once a second, not in a tight loop */
     bus_fail = false;
     wrong_id = true;
     run_imu(8400u, 9500u, true);
@@ -220,10 +312,130 @@ test_imu(void) {
     CHECK_EQ(imu_status()->state, IMU_READY);
 }
 
+/*
+ * On the real bus a transfer takes many passes of the main loop. The driver
+ * has to wait for it and must not start another one in the meantime (the
+ * fake bus checks that). The result is the same as with an instant bus.
+ */
+static void
+test_imu_waits_for_a_slow_bus(void) {
+    gyro_raw = 80;
+    bus_delay = 7;
+    bus_waited = 0;
+    imu_init();
+    run_imu(20000u, 22400u, true);
+    CHECK_EQ(imu_status()->state, IMU_READY);
+    CHECK_EQ(imu_status()->bias_z, 80);
+    CHECK_EQ(imu_status()->errors, 0);
+    CHECK(imu_status()->samples >= 200u);
+    bus_delay = 0;
+}
+
+/*
+ * The start-up sequence in time. The driver is started at power-up, when
+ * the millisecond clock reads zero: 20 ms for the sensor to boot, the
+ * identity check and two configuration writes, then 100 ms for the gyro to
+ * settle. Only then does calibration start, with an empty sample count.
+ */
+static void
+test_imu_start_up_timing(void) {
+    gyro_raw = 80;
+    bus_inits = 0;
+    ctrl2 = 0;
+    imu_init();
+    CHECK_EQ(bus_inits, 1); /* the driver sets the bus up itself */
+    CHECK_EQ(imu_status()->state, IMU_STARTING);
+    run_imu(0u, 115u, true);
+    CHECK_EQ(imu_status()->state, IMU_STARTING);
+    CHECK_EQ(ctrl2, 0x40u); /* the gyro was configured well before the settling time is over */
+    CHECK_EQ(imu_status()->samples, 0);
+    run_imu(115u, 130u, true);
+    CHECK_EQ(imu_status()->state, IMU_CALIBRATING);
+    CHECK(imu_status()->calibration_samples <= 2u);
+}
+
+/*
+ * The data-ready flag is polled every 2 ms, and the six data bytes are read
+ * only when it is set. One second therefore holds about 500 status reads
+ * and 104 data reads. Far more would starve the main loop, and far fewer
+ * would miss samples of the 104 Hz gyro.
+ */
+static void
+test_imu_poll_rate(void) {
+    imu_init();
+    run_imu(50000u, 52500u, true);
+    CHECK_EQ(imu_status()->state, IMU_READY);
+    int before = bus_transfers;
+    uint16_t samples_before = imu_status()->samples;
+    run_imu(52500u, 53500u, true);
+    int transfers = bus_transfers - before;
+    int samples = imu_status()->samples - samples_before;
+    CHECK(transfers >= 450 && transfers <= 700);
+    CHECK(samples >= 102 && samples <= 106);
+}
+
+/*
+ * After a failure the driver leaves the bus alone for a second, sets it up
+ * again and starts over. It must not hammer a dead bus in a tight loop, and
+ * it must come back by itself once the sensor answers again.
+ */
+static void
+test_imu_retries_once_a_second(void) {
+    gyro_raw = 80;
+    imu_init();
+    run_imu(60000u, 62400u, true);
+    CHECK_EQ(imu_status()->state, IMU_READY);
+    gyro_raw = 84;
+    run_imu(62400u, 62420u, true);
+    CHECK_EQ(imu_status()->yaw_mdps, 35); /* turning: 4 counts * 8.75 mdps */
+
+    bus_fail = true;
+    run_imu(62420u, 62440u, true);
+    CHECK_EQ(imu_status()->state, IMU_FAULT);
+    CHECK_EQ(imu_status()->errors, 1);
+    CHECK_EQ(imu_status()->yaw_mdps, 0); /* a rate from a sensor that stopped answering is not reported */
+
+    /* For the rest of that second: silence. */
+    int transfers = bus_transfers;
+    int inits = bus_inits;
+    run_imu(62440u, 63300u, true);
+    CHECK_EQ(bus_transfers, transfers);
+    CHECK_EQ(bus_inits, inits);
+    CHECK_EQ(imu_status()->errors, 1);
+
+    /* Then one fresh attempt, which fails again while the bus is still dead. */
+    run_imu(63300u, 63600u, true);
+    CHECK_EQ(bus_inits, inits + 1);
+    CHECK_EQ(bus_transfers, transfers + 1);
+    CHECK_EQ(imu_status()->errors, 2);
+    CHECK_EQ(imu_status()->state, IMU_FAULT);
+
+    /*
+     * The sensor comes back. The next attempt, a second after the last
+     * failure, succeeds, and while the gyro settles the state reads
+     * "starting", not "fault". Then the driver calibrates again from the start.
+     */
+    bus_fail = false;
+    gyro_raw = 80;
+    run_imu(63600u, 64480u, true);
+    CHECK_EQ(imu_status()->state, IMU_STARTING);
+    CHECK_EQ(bus_inits, inits + 2);
+    run_imu(64480u, 64700u, true);
+    CHECK_EQ(imu_status()->state, IMU_CALIBRATING);
+    CHECK_EQ(imu_status()->errors, 2);
+    run_imu(64700u, 67000u, true);
+    CHECK_EQ(imu_status()->state, IMU_READY);
+    CHECK_EQ(imu_status()->bias_z, 80);
+}
+
 int
 main(void) {
     test_cliff();
     test_bias();
     test_imu();
+    test_imu_waits_for_a_slow_bus();
+    test_imu_start_up_timing();
+    test_imu_poll_rate();
+    test_imu_retries_once_a_second();
     return test_result("sensors");
 }

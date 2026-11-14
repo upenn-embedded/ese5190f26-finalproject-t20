@@ -2,7 +2,7 @@
  * sim_log.c - prints the lines the robot would send, from the motor model.
  *
  * Host only. It runs the real drive.c and report.c against test/motor_model.h
- * and writes the same C/D/R/W/F lines main.c sends, so tools/analyze.py,
+ * and writes the same C/D/R/W/F lines the firmware sends, so tools/analyze.py,
  * tools/plot.py and tools/capture.py can be tried without a robot:
  *
  *   build/host/sim_log step 60  > step60.log

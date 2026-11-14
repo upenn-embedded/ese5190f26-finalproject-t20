@@ -5,8 +5,8 @@
 #define NOMINAL_US   ((int32_t) CONTROL_MS * 1000)
 #define TOLERANCE_US 1000 /* SRS-01: 10 ms +/- 1 ms */
 
-/* One wild period must not dominate the average, so each deviation is limited to this. */
-#define DEVIATION_LIMIT_US 60000
+/* The largest deviation one period can add: a period is clamped to 65535 us before it is used. */
+#define DEVIATION_MAX_US ((int32_t) UINT16_MAX - NOMINAL_US)
 
 void
 looptime_reset(looptime_t *t) {
@@ -47,10 +47,7 @@ looptime_period(looptime_t *t, uint32_t period_us) {
      * growing and min, max and the counters above keep working.
      */
     int32_t deviation = (int32_t) period16 - NOMINAL_US;
-    if (deviation > DEVIATION_LIMIT_US) {
-        deviation = DEVIATION_LIMIT_US;
-    }
-    if (t->count < UINT32_MAX && t->deviation_sum_us < INT32_MAX - DEVIATION_LIMIT_US && t->deviation_sum_us > INT32_MIN + NOMINAL_US) {
+    if (t->count < UINT32_MAX && t->deviation_sum_us < INT32_MAX - DEVIATION_MAX_US && t->deviation_sum_us > INT32_MIN + NOMINAL_US) {
         t->count++;
         t->deviation_sum_us += deviation;
     }

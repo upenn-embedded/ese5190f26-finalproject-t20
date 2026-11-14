@@ -16,6 +16,11 @@
  *   R,<left mm>,<right mm>,<ms>
  *   W,<duty>,<speed L>,<speed R>
  *   F,<k q8>,<deadband>,<points used>
+ *   A,<raw x5>,<valid mask>,<unsafe mask>,<latched mask>,<age ms>,<scans>,<motors locked>
+ *   K,<cliff sensor>,<trip>,<clear>
+ *   I,<ms>,<state>,<raw z>,<bias z>,<yaw mdps>,<sample ms>,<samples>,<calibration samples>,<errors>
+ *   O,<sequence>,<x mm>,<y mm>,<target x mm>,<target y mm>
+ *   U,<debug rx lost>,<debug tx dropped>,<bridge rx errors>,<bridge tx dropped>
  *   # free text for people
  *
  * Speeds are in 0.1 mm/s, duty in PWM counts and positions in encoder counts
@@ -27,10 +32,13 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "adc.h"
 #include "drive.h"
 #include "fit.h"
 #include "fmt.h"
+#include "imu.h"
 #include "looptime.h"
+#include "packet.h"
 #include "pi.h"
 
 void report_config(fmt_t *f);
@@ -38,6 +46,11 @@ void report_telemetry(fmt_t *f, uint32_t ms, uint16_t period_us, const drive_sta
 void report_timing(fmt_t *f, const looptime_t *t, uint16_t dropped_lines);
 void report_encoders(fmt_t *f, const drive_status_t *st, uint16_t errors);
 void report_gains(fmt_t *f, const pi_gains_t *g);
+void report_adc(fmt_t *f, const adc_snapshot_t *s, bool motors_locked);
+void report_cliff_threshold(fmt_t *f, const adc_snapshot_t *s, uint8_t sensor);
+void report_imu(fmt_t *f, uint32_t ms, const imu_status_t *imu);
+void report_object(fmt_t *f, const packet_task_t *task);
+void report_uart_counters(fmt_t *f, uint16_t debug_rx_lost, uint16_t debug_tx_dropped, uint16_t bridge_rx_errors, uint16_t bridge_tx_dropped);
 
 /* The line for a motion event. Returns false for events that have no line of their own. */
 bool report_event(fmt_t *f, const drive_event_t *ev);

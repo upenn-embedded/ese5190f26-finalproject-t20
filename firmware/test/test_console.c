@@ -81,6 +81,33 @@ main(void) {
     CHECK(feed(&c, "x\r", 6000) == CONSOLE_COMMAND);
     CHECK(c.command.letter == 'x');
 
+    /* The first byte after start-up may be a line end. It is an empty line, which means stop. */
+    console_init(&c);
+    CHECK(console_feed(&c, '\n', 0) == CONSOLE_COMMAND);
+    CHECK(c.command.letter == 0);
+
+    /*
+     * A packet that was abandoned and timed out, whose tail arrives later
+     * and ends in CR LF. The tail is swallowed, the LF of that pair is not
+     * read as an empty line, and the next command works.
+     */
+    console_init(&c);
+    CHECK(feed(&c, "@TASK,1,", 8000) == CONSOLE_NONE);
+    CHECK(console_expire(&c, 8000 + PACKET_TIMEOUT_MS + 1) == CONSOLE_NAK);
+    CHECK(feed(&c, "5,6,7,8*0000\r", 9000) == CONSOLE_NONE);
+    CHECK(console_feed(&c, '\n', 9001) == CONSOLE_NONE);
+    CHECK(feed(&c, "x\n", 9002) == CONSOLE_COMMAND);
+    CHECK(c.command.letter == 'x');
+
+    /* A CR-ended packet that timed out, with its LF arriving late: that LF is not an empty line either. */
+    console_init(&c);
+    (void) snprintf(frame, sizeof(frame), "@%s*%04X\r", body, packet_crc16(body, (uint8_t) strlen(body)));
+    CHECK(feed(&c, frame, 10000) == CONSOLE_NONE);
+    CHECK(console_expire(&c, 10000 + PACKET_TIMEOUT_MS + 1) == CONSOLE_NAK);
+    CHECK(console_feed(&c, '\n', 10300) == CONSOLE_NONE);
+    CHECK(feed(&c, "e\n", 10301) == CONSOLE_COMMAND);
+    CHECK(c.command.letter == 'e');
+
     /* A packet with CRLF still works after all that, and its LF is not read as an empty line. */
     (void) snprintf(frame, sizeof(frame), "@%s*%04X\r\n", body, packet_crc16(body, (uint8_t) strlen(body)));
     CHECK(feed(&c, frame, 7000) == CONSOLE_TASK);

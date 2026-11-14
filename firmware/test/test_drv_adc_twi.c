@@ -26,8 +26,10 @@
 #include "config.h"
 #include "motor.h"
 #include "test.h"
+#include "tick.h"
 #include "twi.h"
 
+void TCB0_INT_vect(void);
 void ADC0_RESRDY_vect(void);
 
 /* ---- ADC helpers ------------------------------------------------------------------ */
@@ -578,11 +580,11 @@ test_adc_critical_sections_restore_sreg(void) {
 
 /* What the test writes to MSTATUS, named for what just happened on the bus. */
 #define BUS_IDLE     ((uint8_t) TWI_BUSSTATE_IDLE_gc)
-#define BUS_BUSY     ((uint8_t) TWI_BUSSTATE_BUSY_gc)                                 /* someone else, or a stuck line */
-#define BUS_SHIFTING ((uint8_t) TWI_BUSSTATE_OWNER_gc)                                /* our byte is still on the wire */
-#define BUS_ACKED    ((uint8_t) (TWI_BUSSTATE_OWNER_gc | TWI_WIF_bm))                 /* byte sent, device answered ACK */
+#define BUS_BUSY     ((uint8_t) TWI_BUSSTATE_BUSY_gc)                                /* someone else, or a stuck line */
+#define BUS_SHIFTING ((uint8_t) TWI_BUSSTATE_OWNER_gc)                               /* our byte is still on the wire */
+#define BUS_ACKED    ((uint8_t) (TWI_BUSSTATE_OWNER_gc | TWI_WIF_bm))                /* byte sent, device answered ACK */
 #define BUS_NACKED   ((uint8_t) (TWI_BUSSTATE_OWNER_gc | TWI_WIF_bm | TWI_RXACK_bm)) /* byte sent, nobody answered */
-#define BUS_RECEIVED ((uint8_t) (TWI_BUSSTATE_OWNER_gc | TWI_RIF_bm))                 /* a data byte is waiting in MDATA */
+#define BUS_RECEIVED ((uint8_t) (TWI_BUSSTATE_OWNER_gc | TWI_RIF_bm))                /* a data byte is waiting in MDATA */
 
 /* What the driver should write to MCTRLB. */
 #define CMD_ACK_AND_NEXT  0x02u /* ACK (bit 2 clear) and receive another byte (command 2) */
@@ -616,6 +618,24 @@ twi_step_receive(uint8_t value, uint32_t now_ms) {
         CHECK_EQ(TWI0.MCTRLA, TWI_ENABLE_bm);                                                                                                                                                          \
         CHECK_EQ(TWI0.MSTATUS, BUS_IDLE);                                                                                                                                                              \
     } while (0)
+
+/*
+ * Nothing else starts a cliff scan: the 1 ms timer interrupt does. If that
+ * call were lost the sensors would never be read again and the robot would
+ * sit locked. Each timer interrupt must leave a conversion of channel 0
+ * running.
+ */
+static void
+test_timer_interrupt_starts_the_scan(void) {
+    fake_avr_reset();
+    adc_init();
+    tick_init();
+    ADC0.COMMAND = 0;
+    ADC0.MUXPOS = 0xff;
+    TCB0_INT_vect();
+    CHECK_EQ(ADC0.COMMAND, ADC_STCONV_bm);
+    CHECK_EQ(ADC0.MUXPOS, ADC_MUXPOS_AIN0_gc);
+}
 
 /* ---- I2C: setup ---------------------------------------------------------------------- */
 
@@ -958,6 +978,25 @@ test_twi_slow_caller_is_not_a_timeout(void) {
 
 /* ---- I2C: requests that must be refused -------------------------------------------------- */
 
+/*
+ * While data bytes are being read, the only flag that should appear is
+ * "byte received". A "byte sent" flag there means the bus and the driver
+ * disagree about where the transfer is, so the driver gives up on it.
+ */
+static void
+test_twi_write_flag_while_reading_fails(void) {
+    twi_start();
+    CHECK(twi_read_register(DEV, 0x22, 2, 0));
+    twi_task(0);            /* address with the write bit */
+    twi_step(BUS_ACKED, 1); /* register number */
+    twi_step(BUS_ACKED, 2); /* repeated start with the read bit */
+    CHECK_EQ(TWI0.MADDR, DEV_READ);
+    twi_step_receive(0x11, 3);
+    CHECK_EQ(twi_result(), TWI_ACTIVE);
+    twi_step(BUS_ACKED, 4);
+    CHECK_TWI_FAILED_AND_RELEASED();
+}
+
 static void
 test_twi_refuses_bad_requests(void) {
     twi_start();
@@ -1067,6 +1106,8 @@ main(void) {
     test_adc_clear_latch();
     test_adc_critical_sections_restore_sreg();
 
+    test_timer_interrupt_starts_the_scan();
+
     test_twi_init_registers();
     test_twi_read_three_bytes();
     test_twi_read_six_bytes_fills_buffer();
@@ -1076,6 +1117,7 @@ main(void) {
     test_twi_timeout_without_progress();
     test_twi_timeout_restarts_on_progress();
     test_twi_slow_caller_is_not_a_timeout();
+    test_twi_write_flag_while_reading_fails();
     test_twi_refuses_bad_requests();
     test_twi_refuses_while_active();
     test_twi_new_transfer_after_done_and_failed();

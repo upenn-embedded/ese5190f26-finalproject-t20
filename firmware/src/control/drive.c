@@ -43,7 +43,7 @@ static uint8_t ev_head, ev_count;
 static void
 push_event(drive_event_type_t type, int32_t a, int32_t b, int32_t c) {
     if (ev_count >= EVENT_QUEUE_LEN) {
-        return; /* main.c is not draining; drop the newest */
+        return; /* nobody is reading the events, so drop the newest */
     }
     drive_event_t *e = &events[(uint8_t) ((ev_head + ev_count) & (EVENT_QUEUE_LEN - 1u))];
     e->type = type;
@@ -74,33 +74,34 @@ abs16(int16_t v) {
     return (v < 0) ? (int16_t) -v : v;
 }
 
+/* Forget everything the speed loops remember, so the next command starts from rest. */
+static void
+reset_loops(void) {
+    pi_reset(&pi_l);
+    pi_reset(&pi_r);
+    stall_l = 0;
+    stall_r = 0;
+    st.set_l_x10 = 0;
+    st.set_r_x10 = 0;
+}
+
 static void
 go_idle(void) {
     motor_brake();
-    pi_reset(&pi_l);
-    pi_reset(&pi_r);
+    reset_loops();
     st.mode = DRIVE_IDLE;
     st.logging = false;
-    st.set_l_x10 = 0;
-    st.set_r_x10 = 0;
     st.duty_l = 0;
     st.duty_r = 0;
-    stall_l = 0;
-    stall_r = 0;
 }
 
 static void
 start_mode(drive_mode_t mode, bool logging) {
-    pi_reset(&pi_l);
-    pi_reset(&pi_r);
-    stall_l = 0;
-    stall_r = 0;
+    reset_loops();
     ticks_run = 0;
     phase = PHASE_PRE;
     st.mode = (uint8_t) mode;
     st.logging = logging;
-    st.set_l_x10 = 0;
-    st.set_r_x10 = 0;
 }
 
 void
@@ -230,8 +231,6 @@ drive_cmd_sweep(int16_t max_permille) {
 
 static void
 set_open_loop(int16_t duty_l, int16_t duty_r) {
-    st.set_l_x10 = 0;
-    st.set_r_x10 = 0;
     st.duty_l = duty_l;
     st.duty_r = duty_r;
     motor_set(duty_l, duty_r);

@@ -1069,6 +1069,33 @@ test_button_reads_only_its_pin(void) {
     CHECK(!motor_locked());
 }
 
+/*
+ * The chip starts at 4 MHz. Every baud rate and timer period in the firmware
+ * assumes 24 MHz, so the oscillator has to be switched before anything else.
+ * The frequency field of OSCHFCTRLA is bits 5 to 2, and 24 MHz is code 9,
+ * which makes the register value 9 << 2 = 0x24.
+ */
+static void
+test_clock_is_set_to_24_mhz(void) {
+    fake_avr_reset();
+    clock_init();
+    CHECK_EQ(CLKCTRL.OSCHFCTRLA, 0x24);
+}
+
+/*
+ * The timer flag is not cleared by the chip when the handler runs. The
+ * handler has to write a 1 to it, or it would be called again forever and
+ * the main loop would never run.
+ */
+static void
+test_timer_handler_acknowledges_its_interrupt(void) {
+    fake_avr_reset();
+    tick_init();
+    TCB0.INTFLAGS = 0;
+    TCB0_INT_vect();
+    CHECK_EQ(TCB0.INTFLAGS, TCB_CAPT_bm);
+}
+
 int
 main(void) {
     test_motor_init_registers();
@@ -1105,5 +1132,7 @@ main(void) {
     test_button_held_at_startup();
     test_button_reads_only_its_pin();
 
+    test_clock_is_set_to_24_mhz();
+    test_timer_handler_acknowledges_its_interrupt();
     return test_result("drv_motion");
 }

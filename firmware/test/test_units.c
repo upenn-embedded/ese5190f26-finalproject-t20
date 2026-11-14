@@ -120,6 +120,36 @@ test_speed(void) {
     speed_push(&s, 9000); /* 3433 mm/s: inside 32-bit math, outside int16 */
     CHECK_EQ(speed_window_x10(&s, 1), INT16_MAX);
 
+    /*
+     * A jump the 32-bit maths can hold but int16 cannot: 1000 counts in one
+     * tick is 3815 mm/s. It saturates in both directions.
+     */
+    speed_init(&s, 0, nm, 100);
+    speed_push(&s, 1000);
+    CHECK_EQ(speed_window_x10(&s, 1), INT16_MAX);
+    speed_init(&s, 0, nm, 100);
+    speed_push(&s, -1000);
+    CHECK_EQ(speed_window_x10(&s, 1), INT16_MIN);
+    /* Just inside the range for comparison: 850 counts is 3242.6 mm/s. */
+    speed_init(&s, 0, nm, 100);
+    speed_push(&s, 850);
+    CHECK_EQ(speed_window_x10(&s, 1), 32426);
+
+    /*
+     * Absurd calibration values must not break the estimator. A wheel that
+     * moves 1 nm per count gives a scale factor that rounds to zero, which
+     * is raised to the smallest usable one. A huge one is capped.
+     */
+    speed_init(&s, 0, 1, 1);
+    CHECK_EQ(s.k_q12, 1);
+    speed_push(&s, 4096);
+    CHECK_EQ(speed_window_x10(&s, 1), 1);
+    speed_init(&s, 0, 4000000000u, 65535);
+    CHECK_EQ(s.k_q12, INT32_MAX / 2);
+    CHECK_EQ(s.delta_max, 1);
+    speed_push(&s, 5);
+    CHECK_EQ(speed_window_x10(&s, 1), INT16_MAX);
+
     /* The count wrapping past INT32_MAX does not disturb the difference. */
     speed_init(&s, INT32_MAX - 10, nm, 100);
     speed_push(&s, (int32_t) ((uint32_t) (INT32_MAX - 10) + 26u));
@@ -153,6 +183,7 @@ test_speed(void) {
     CHECK_EQ(speed_mm_to_counts(-500, 38148), -13107);
     CHECK_EQ(speed_mm_to_counts(500, 0), 0);
     CHECK_EQ(speed_counts_to_mm_x10(INT32_MAX, 4000000000u), INT32_MAX);
+    CHECK_EQ(speed_counts_to_mm_x10(INT32_MIN, 4000000000u), INT32_MIN);
 
     /* The compile-time constant in config.h matches the formula. */
     long long want_nm = (long long) (3.14159265358979 * (double) WHEEL_DIAMETER_UM * 1000.0 / (double) ENC_COUNTS_PER_WHEEL_REV + 0.5);
@@ -211,6 +242,77 @@ test_pi(void) {
         CHECK_EQ(pi_update(&s, &g, -1000, 0), -1200);
     }
     CHECK_EQ(s.integ_q8, 0);
+
+    /* Saturated low is flagged just like saturated high. */
+    pi_reset(&s);
+    g.kp_q8 = 2560;
+    g.ki_q8 = 25600;
+    CHECK_EQ(pi_update(&s, &g, -1000, 0), -1200);
+    CHECK_EQ(s.saturated, 1);
+
+    /*
+     * While the output sits on a limit, the integrator may still move away
+     * from that limit. A large feedforward pins the output high here while
+     * the wheel is too fast, so the error is negative and the integrator
+     * comes down: error -1000 with ki = 100 per second at 100 Hz is a step
+     * of -1000 duty counts, from +600 to -400.
+     */
+    pi_reset(&s);
+    g.kp_q8 = 0;
+    g.kff_q8 = 2560; /* the feedforward alone asks for 10000 */
+    g.ff_offset = 0;
+    s.integ_q8 = (int32_t) 600 * 256;
+    CHECK_EQ(pi_update(&s, &g, 1000, 2000), 1200);
+    CHECK_EQ(s.saturated, 1);
+    CHECK_EQ(s.integ_q8, -(int32_t) 400 * 256);
+    /* The mirror image: pinned low, wheel too slow in reverse, the integrator comes up. */
+    s.integ_q8 = -(int32_t) 600 * 256;
+    CHECK_EQ(pi_update(&s, &g, -1000, -2000), -1200);
+    CHECK_EQ(s.integ_q8, (int32_t) 400 * 256);
+    /* It never moves further into the limit the output is pinned against. */
+    s.integ_q8 = (int32_t) 600 * 256;
+    CHECK_EQ(pi_update(&s, &g, 1000, 0), 1200);
+    CHECK_EQ(s.integ_q8, (int32_t) 600 * 256);
+    s.integ_q8 = -(int32_t) 600 * 256;
+    CHECK_EQ(pi_update(&s, &g, -1000, 0), -1200);
+    CHECK_EQ(s.integ_q8, -(int32_t) 600 * 256);
+
+    /*
+     * The integrator has its own bound of out_max, in both directions, even
+     * when the output is not on a limit. A negative feedforward gain holds
+     * the output down here, so only that bound stops the integrator.
+     */
+    pi_reset(&s);
+    g.kp_q8 = 0;
+    g.ki_q8 = 25600;
+    g.kff_q8 = -2560; /* -10 per unit: the feedforward alone asks for -10000 */
+    g.ff_offset = 0;
+    for (int i = 0; i < 200; i++) {
+        (void) pi_update(&s, &g, 1000, 0);
+    }
+    CHECK_EQ(s.integ_q8, (int32_t) 1200 * 256);
+    pi_reset(&s);
+    for (int i = 0; i < 200; i++) {
+        (void) pi_update(&s, &g, -1000, 0);
+    }
+    CHECK_EQ(s.integ_q8, -(int32_t) 1200 * 256);
+
+    /*
+     * One step of the integrator is bounded too. With the largest gain, the
+     * largest error and a 1 Hz rate a single step would be 2.1e9, which
+     * added to an integrator that is already full would overflow 32 bits.
+     */
+    g.ki_q8 = 32767;
+    g.rate_hz = 1;
+    s.integ_q8 = (int32_t) 1200 * 256;
+    (void) pi_update(&s, &g, INT16_MAX, INT16_MIN);
+    CHECK_EQ(s.integ_q8, (int32_t) 1200 * 256);
+    s.integ_q8 = -(int32_t) 1200 * 256;
+    (void) pi_update(&s, &g, INT16_MIN, INT16_MAX);
+    CHECK_EQ(s.integ_q8, -(int32_t) 1200 * 256);
+    g.rate_hz = 100;
+    g.kff_q8 = 128;
+    g.ff_offset = 100;
 
     /* The integrator is bounded even when the output is not saturated by it alone. */
     pi_reset(&s);
@@ -459,6 +561,58 @@ test_fit(void) {
     }
     CHECK(!fit_line(&p, 100, &r));
 
+    /* A point exactly at the speed threshold counts. A failed fit reports zeros, not leftovers. */
+    fit_clear(&p);
+    fit_add(&p, 240, 100);
+    fit_add(&p, 360, 300);
+    fit_add(&p, 480, 500);
+    CHECK(fit_line(&p, 100, &r));
+    CHECK_EQ(r.used, 3);
+    CHECK(!fit_line(&p, 101, &r)); /* one point drops out, and two are not enough */
+    CHECK_EQ(r.used, 2);
+    CHECK_EQ(r.k_q8, 0);
+    CHECK_EQ(r.deadband, 0);
+
+    /* Exactly three usable points are enough, and they give the exact line. */
+    fit_clear(&p);
+    fit_add(&p, 400, 300);
+    fit_add(&p, 600, 600);
+    fit_add(&p, 800, 900);
+    CHECK(fit_line(&p, 100, &r));
+    CHECK_EQ(r.k_q8, 384); /* 1.5 per count */
+    CHECK_EQ(r.deadband, 200);
+    CHECK_EQ(r.used, 3);
+
+    /* Every point at the same duty has no slope to fit. It must be refused, not divided by zero. */
+    fit_clear(&p);
+    for (int i = 0; i < 5; i++) {
+        fit_add(&p, 600, (int16_t) (500 + i * 10));
+    }
+    CHECK(!fit_line(&p, 100, &r));
+    CHECK_EQ(r.k_q8, 0);
+
+    /*
+     * A nearly flat line far above zero. The slope rounds to 3 / 256 and the
+     * point where it would cross zero speed lies millions of counts below
+     * zero, so the reported deadband saturates at the smallest int16.
+     */
+    fit_clear(&p);
+    fit_add(&p, 100, 30000);
+    fit_add(&p, 200, 30001);
+    fit_add(&p, 300, 30002);
+    CHECK(fit_line(&p, 100, &r));
+    CHECK_EQ(r.k_q8, 3);
+    CHECK_EQ(r.deadband, INT16_MIN);
+
+    /* A slope too small to express (under 1 / 512 per count) is refused, since gains from it would be absurd. */
+    fit_clear(&p);
+    fit_add(&p, 0, 500);
+    fit_add(&p, 500, 500);
+    fit_add(&p, 1000, 501);
+    CHECK(!fit_line(&p, 100, &r));
+    CHECK_EQ(r.k_q8, 0);
+    CHECK_EQ(r.used, 3);
+
     /* Adding past the capacity is ignored. */
     fit_clear(&p);
     for (int i = 0; i < 40; i++) {
@@ -502,6 +656,14 @@ test_looptime(void) {
     CHECK_EQ(t.out_of_band, 0);
     CHECK_EQ(looptime_average_us(&t), 10003); /* 30010 / 3, rounded */
 
+    /* An average below 10 ms rounds to the nearest microsecond too: 9998 and 9999 give 9998.5, which rounds to 9998. */
+    looptime_reset(&t);
+    (void) looptime_period(&t, 9998);
+    (void) looptime_period(&t, 9999);
+    CHECK_EQ(looptime_average_us(&t), 9998);
+    (void) looptime_period(&t, 9999);
+    CHECK_EQ(looptime_average_us(&t), 9999); /* 9998.67 */
+
     /* The band is 9000 to 11000 us inclusive. */
     looptime_reset(&t);
     (void) looptime_period(&t, 9000);
@@ -538,6 +700,15 @@ test_looptime(void) {
     }
     CHECK_EQ(looptime_average_us(&t), 0);
     CHECK_EQ(t.min_us, 0);
+
+    /* The two counters stop at their largest value. They never wrap back to a small, innocent looking number. */
+    looptime_reset(&t);
+    for (uint32_t i = 0; i < 65540u; i++) {
+        (void) looptime_period(&t, 12000);
+        looptime_overrun(&t);
+    }
+    CHECK_EQ(t.out_of_band, 65535);
+    CHECK_EQ(t.overruns, 65535);
 
     looptime_reset(&t);
     looptime_exec(&t, 180);
