@@ -23,6 +23,14 @@ The diagram reads from left to right. Hardware on the left raises interrupts, an
 
 The orange path is the one to remember. The cliff sensors and the STOP button do not wait for the main loop. Their interrupt handlers brake both motors themselves and set the motor lock, and from then on the control loop is not allowed to drive the motors until someone clears the lock with the `c` command. This is what lets the robot stop at a table edge even if the main loop is busy or stuck.
 
+## How the firmware works
+
+![How the DeskDozer firmware is connected](docs/firmware-diagram.svg)
+
+The diagram reads from left to right. Hardware on the left raises interrupts, and each interrupt handler does one small job and hands its result to the main loop. The main loop does the real work in two rhythms. Every 10 ms it runs the control tick, which turns encoder counts into wheel speeds, runs the PI loops and writes new duty values to the motor driver. In the time between two ticks it handles serial input one byte at a time and advances the IMU driver by one step.
+
+The orange path is the one to remember. The cliff sensors and the STOP button do not wait for the main loop. Their interrupt handlers brake both motors themselves and set the motor lock, and from then on the control loop is not allowed to drive the motors until someone clears the lock with the `c` command. This is what lets the robot stop at a table edge even if the main loop is busy or stuck.
+
 ## How the code is organized
 
 The source is split into three folders by what the code is allowed to touch. That split is also what makes most of it testable on a laptop.

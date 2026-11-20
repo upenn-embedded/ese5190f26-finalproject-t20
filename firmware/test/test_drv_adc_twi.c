@@ -1545,6 +1545,8 @@ main(void) {
 
     test_timer_interrupt_starts_the_scan();
 
+    test_timer_interrupt_starts_the_scan();
+
     test_twi_init_registers();
     test_twi_read_three_bytes();
     test_twi_read_six_bytes_fills_buffer();

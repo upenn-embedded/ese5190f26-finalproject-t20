@@ -72,8 +72,8 @@ CFLAGS := $(TARGET_FLAGS) -std=gnu99 -O2 -g $(INCLUDES) \
 LDFLAGS := $(TARGET_FLAGS) -Wl,--gc-sections -Wl,-Map=$(BUILD)/$(TARGET).map
 
 .DEFAULT_GOAL := all
+
 .PHONY: all check flash size info clean test coverage format sim-log cliff-block-test flash-cliff-block-test contact-probe flash-contact-probe FORCE
-.DELETE_ON_ERROR:
 
 all: check $(HEX)
 	@"$(SIZE)" $(ELF)
@@ -279,6 +279,7 @@ coverage:
 	@$(COV_CC) -o $(COV)/test_odom test/test_odom.c $(ODOM_SRCS) -lm
 	@$(COV_CC) -o $(COV)/test_follow test/test_follow.c $(FOLLOW_SRCS) -lm
 	@$(COV_CC) -o $(COV)/test_analog test/test_analog.c $(ANALOG_SRCS)
+
 	@for t in motion uart adc_twi; do $(COV_CC) $(FAKE_AVR) -o $(COV)/test_drv_$$t test/test_drv_$$t.c $(DRIVER_SRCS) || exit 1; done
 	@$(COV_CC) $(FAKE_AVR) -o $(COV)/test_main test/test_main.c $(MAIN_SRCS)
 	@$(COV_CC) $(FAKE_AVR) -o $(COV)/test_commands test/test_commands.c $(COMMANDS_SRCS) -lm

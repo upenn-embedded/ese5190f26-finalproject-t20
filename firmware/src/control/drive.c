@@ -89,9 +89,9 @@ reset_loops(void) {
     st.set_r_x10 = 0;
 }
 
-/* Brake, forget the loops and go idle. why is a drive_stop_t, kept in the status. */
 static void
 go_idle(uint8_t why) {
+
     motor_brake();
     reset_loops();
     st.mode = DRIVE_IDLE;
@@ -99,6 +99,7 @@ go_idle(uint8_t why) {
     st.duty_l = 0;
     st.duty_r = 0;
     st.stop = why;
+
 }
 
 static void
@@ -108,7 +109,6 @@ start_mode(drive_mode_t mode, bool logging) {
     phase = PHASE_PRE;
     st.mode = (uint8_t) mode;
     st.logging = logging;
-    st.stop = DRIVE_STOP_NONE;
 }
 
 void
