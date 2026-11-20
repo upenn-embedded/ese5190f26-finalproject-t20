@@ -37,13 +37,17 @@ static int16_t run_v_x10; /* RUN: current ramped speed, always positive */
 static uint8_t sweep_stage;
 static int16_t sweep_step_duty;
 
+static int16_t track_want_l; /* TRACK: the newest setpoints from drive_track_set(), clamped */
+static int16_t track_want_r;
+static uint8_t track_age; /* TRACK: drive_task() runs since the last drive_track_set() */
+
 static drive_event_t events[EVENT_QUEUE_LEN];
 static uint8_t ev_head, ev_count;
 
 static void
 push_event(drive_event_type_t type, int32_t a, int32_t b, int32_t c) {
     if (ev_count >= EVENT_QUEUE_LEN) {
-        return; /* main.c is not draining; drop the newest */
+        return; /* nobody is reading the events, so drop the newest */
     }
     drive_event_t *e = &events[(uint8_t) ((ev_head + ev_count) & (EVENT_QUEUE_LEN - 1u))];
     e->type = type;
@@ -74,33 +78,37 @@ abs16(int16_t v) {
     return (v < 0) ? (int16_t) -v : v;
 }
 
+/* Forget everything the speed loops remember, so the next command starts from rest. */
 static void
-go_idle(void) {
-    motor_brake();
+reset_loops(void) {
     pi_reset(&pi_l);
     pi_reset(&pi_r);
-    st.mode = DRIVE_IDLE;
-    st.logging = false;
-    st.set_l_x10 = 0;
-    st.set_r_x10 = 0;
-    st.duty_l = 0;
-    st.duty_r = 0;
     stall_l = 0;
     stall_r = 0;
+    st.set_l_x10 = 0;
+    st.set_r_x10 = 0;
+}
+
+/* Brake, forget the loops and go idle. why is a drive_stop_t, kept in the status. */
+static void
+go_idle(uint8_t why) {
+    motor_brake();
+    reset_loops();
+    st.mode = DRIVE_IDLE;
+    st.logging = false;
+    st.duty_l = 0;
+    st.duty_r = 0;
+    st.stop = why;
 }
 
 static void
 start_mode(drive_mode_t mode, bool logging) {
-    pi_reset(&pi_l);
-    pi_reset(&pi_r);
-    stall_l = 0;
-    stall_r = 0;
+    reset_loops();
     ticks_run = 0;
     phase = PHASE_PRE;
     st.mode = (uint8_t) mode;
     st.logging = logging;
-    st.set_l_x10 = 0;
-    st.set_r_x10 = 0;
+    st.stop = DRIVE_STOP_NONE;
 }
 
 void
@@ -120,12 +128,19 @@ drive_init(void) {
 
     ev_head = 0;
     ev_count = 0;
-    go_idle();
+    go_idle(DRIVE_STOP_NONE);
 }
 
 void
 drive_stop(void) {
-    go_idle();
+    /* An idle drive keeps the reason it stopped for: a stall or a lock must stay visible. */
+    go_idle((st.mode != DRIVE_IDLE) ? (uint8_t) DRIVE_STOP_COMMAND : st.stop);
+}
+
+void
+drive_counts(int32_t *left, int32_t *right) {
+    *left = last_l;
+    *right = last_r;
 }
 
 void
@@ -226,12 +241,47 @@ drive_cmd_sweep(int16_t max_permille) {
     return true;
 }
 
+bool
+drive_cmd_track(void) {
+    if (motor_locked()) {
+        return false;
+    }
+    if (st.mode == DRIVE_TRACK) {
+        return true; /* keep the running loops, or the wheels would lose their integrators mid-move */
+    }
+    start_mode(DRIVE_TRACK, false);
+    track_want_l = 0;
+    track_want_r = 0;
+    track_age = 0;
+    return true;
+}
+
+static int16_t
+clamp_track_x10(int16_t v) {
+    if (v > MAX_SPEED_MM_S * 10) {
+        return MAX_SPEED_MM_S * 10;
+    }
+    if (v < -MAX_SPEED_MM_S * 10) {
+        return -MAX_SPEED_MM_S * 10;
+    }
+    return v;
+}
+
+bool
+drive_track_set(int16_t left_x10, int16_t right_x10) {
+    if (st.mode != DRIVE_TRACK) {
+        return false;
+    }
+    track_want_l = clamp_track_x10(left_x10);
+    track_want_r = clamp_track_x10(right_x10);
+    track_age = 0;
+    return true;
+}
+
 /* ---- The control task ------------------------------------------------------- */
 
 static void
 set_open_loop(int16_t duty_l, int16_t duty_r) {
-    st.set_l_x10 = 0;
-    st.set_r_x10 = 0;
     st.duty_l = duty_l;
     st.duty_r = duty_r;
     motor_set(duty_l, duty_r);
@@ -282,7 +332,7 @@ set_closed_loop(int16_t set_l, int16_t set_r, int16_t ctrl_l, int16_t ctrl_r) {
     bool stall_left = stalled(&stall_l, set_l, st.spd_l_x10);
     bool stall_right = stalled(&stall_r, set_r, st.spd_r_x10);
     if (stall_left || stall_right) {
-        go_idle();
+        go_idle(DRIVE_STOP_STALL);
         push_event(DRIVE_EV_STALL, stall_left ? 0 : 1, 0, 0);
         return false;
     }
@@ -315,7 +365,7 @@ task_step(int16_t ctrl_l, int16_t ctrl_r) {
     default:
         set_closed_loop(0, 0, ctrl_l, ctrl_r);
         if (--ticks_left == 0u) {
-            go_idle();
+            go_idle(DRIVE_STOP_DONE);
             push_event(DRIVE_EV_STEP_DONE, target_l_x10, 0, 0);
         }
         break;
@@ -331,7 +381,7 @@ task_run(int16_t ctrl_l, int16_t ctrl_r) {
     if (phase == PHASE_POST) {
         set_closed_loop(0, 0, ctrl_l, ctrl_r);
         if (--ticks_left == 0u) {
-            go_idle();
+            go_idle(DRIVE_STOP_DONE);
             push_event(DRIVE_EV_RUN_DONE, speed_counts_to_mm_x10(done_l * run_dir, NM_PER_COUNT), speed_counts_to_mm_x10(done_r * run_dir, NM_PER_COUNT), (int32_t) ticks_run * (int32_t) CONTROL_MS);
         }
         return;
@@ -346,7 +396,7 @@ task_run(int16_t ctrl_l, int16_t ctrl_r) {
     }
     /* Even slow progress above the stall threshold must not run forever. */
     if (ticks_left == 0u) {
-        go_idle();
+        go_idle(DRIVE_STOP_TIMEOUT);
         push_event(DRIVE_EV_RUN_TIMEOUT, speed_counts_to_mm_x10(done_l * run_dir, NM_PER_COUNT), speed_counts_to_mm_x10(done_r * run_dir, NM_PER_COUNT), (int32_t) ticks_run * (int32_t) CONTROL_MS);
         return;
     }
@@ -404,7 +454,7 @@ task_sweep(void) {
     }
     push_event(DRIVE_EV_SWEEP_POINT, open_duty_l, st.spd_l_x10, st.spd_r_x10);
     if (sweep_stage >= SWEEP_STAGES) {
-        go_idle();
+        go_idle(DRIVE_STOP_DONE);
         push_event(DRIVE_EV_SWEEP_DONE, 0, 0, 0);
         return;
     }
@@ -412,6 +462,40 @@ task_sweep(void) {
     open_duty_l = (int16_t) (sweep_step_duty * (int16_t) sweep_stage);
     open_duty_r = open_duty_l;
     ticks_left = SWEEP_STAGE_TICKS;
+}
+
+/*
+ * TRACK: move one setpoint toward the request. Speeding up is limited to
+ * DRIVE_TRACK_SLEW_X10 per tick. Slowing down happens at once, because
+ * braking is never the unsafe direction. A change of direction drops to
+ * zero at once and then speeds up under the limit like a start from rest.
+ */
+static int16_t
+track_slew_x10(int16_t now, int16_t want) {
+    if ((now > 0 && want < 0) || (now < 0 && want > 0)) {
+        now = 0;
+    }
+    int16_t mag_now = abs16(now);
+    int16_t mag_want = abs16(want);
+    if (mag_want <= mag_now) {
+        return want;
+    }
+    if (mag_want - mag_now > DRIVE_TRACK_SLEW_X10) {
+        mag_want = (int16_t) (mag_now + DRIVE_TRACK_SLEW_X10);
+    }
+    return (want < 0) ? (int16_t) -mag_want : mag_want;
+}
+
+static void
+task_track(int16_t ctrl_l, int16_t ctrl_r) {
+    /* In normal use drive_track_set() comes once between two runs of this task, so track_age is 0 here. */
+    if (track_age >= DRIVE_TRACK_WATCHDOG_TICKS) {
+        go_idle(DRIVE_STOP_WATCHDOG);
+        return;
+    }
+    track_age++;
+    /* st.set_*_x10 still hold what the loops ran on last tick (0 after a start or a brake). */
+    (void) set_closed_loop(track_slew_x10(st.set_l_x10, track_want_l), track_slew_x10(st.set_r_x10, track_want_r), ctrl_l, ctrl_r);
 }
 
 void
@@ -430,7 +514,7 @@ drive_task(void) {
 
     if (motor_locked()) {
         if (st.mode != DRIVE_IDLE) {
-            go_idle();
+            go_idle(DRIVE_STOP_LOCKED);
             push_event(DRIVE_EV_LOCKED, 0, 0, 0);
         }
         return;
@@ -439,7 +523,7 @@ drive_task(void) {
     switch ((drive_mode_t) st.mode) {
     case DRIVE_DUTY:
         if (ticks_left == 0u) {
-            go_idle();
+            go_idle(DRIVE_STOP_TIMEOUT);
             push_event(DRIVE_EV_TIMEOUT, 0, 0, 0);
         } else {
             set_open_loop(open_duty_l, open_duty_r);
@@ -448,7 +532,7 @@ drive_task(void) {
         break;
     case DRIVE_SPEED:
         if (ticks_left == 0u) {
-            go_idle();
+            go_idle(DRIVE_STOP_TIMEOUT);
             push_event(DRIVE_EV_TIMEOUT, 0, 0, 0);
         } else if (set_closed_loop(target_l_x10, target_r_x10, ctrl_l, ctrl_r)) {
             ticks_left--;
@@ -462,6 +546,9 @@ drive_task(void) {
         break;
     case DRIVE_SWEEP:
         task_sweep();
+        break;
+    case DRIVE_TRACK:
+        task_track(ctrl_l, ctrl_r);
         break;
     case DRIVE_IDLE:
     default:

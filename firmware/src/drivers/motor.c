@@ -156,9 +156,7 @@ motor_unlock(void) {
      */
     uint8_t sreg = SREG;
     cli();
-    MOTOR_PORT.OUTSET = MOTOR_IN_ALL_bm;
-    TCA0.SINGLE.CMP0BUF = 0;
-    TCA0.SINGLE.CMP1BUF = 0;
+    motor_brake();
     motor_lock_flag = 0;
     SREG = sreg;
 }

@@ -27,7 +27,7 @@ The robot answers `ACK,<sequence>` once it has stored a valid packet, and `NAK` 
 
 A partial packet times out after 250 ms without a new byte. A fresh `@` always starts over, so the receiver can recover from garbage on the line. The sender should transmit one packet and wait for the reply before sending the next. Sending the same valid packet again simply stores the same task again, so a retry is always safe.
 
-The time between a packet and its ACK still has to be measured on hardware. Passing the parser tests on a laptop does not validate SRS-09.
+In a bare-Nano USB test, all 100 valid packets received an ACK within 13.875 ms, measured from the laptop. All 20 deliberately corrupted packets received a NAK and preserved the stored task. SRS-09 still requires a capture on the Wi-Fi bridge UART with the app and display connected. See the [November 18 bench measurements](../validation/sprint1/nano-2026-11-18/README.md).
 
 ## Sending over USB
 
@@ -44,6 +44,41 @@ The checks for the sender itself run with this command.
 
 ```sh
 python3 -B -m unittest discover -s test -p test_send_task.py
+```
+
+## Sending from the app
+
+The phone app sends the object the user moved most recently, as one task packet. The phone cannot reach the USB port, so `tools/relay.py` holds the port on the laptop and passes each packet through. Like the other tools it needs only Python's standard library. Start it with a shared secret in `RELAY_TOKEN` and the serial port of the Nano. It refuses to start without the token.
+
+```sh
+export RELAY_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')"
+python3 tools/relay.py --serial /dev/cu.usbmodemYOURBOARD
+```
+
+The relay opens the port once, at 115200 8N1 with DTR asserted just like `send_task.py`, and keeps it open. It listens for HTTP on port 8765 of the laptop's address on the local network, or on 127.0.0.1 if it has none. `--port` and `--host` change that, and `--timeout` sets how long it waits for the robot's reply, 2 s by default. When it starts it prints the address to use. Put that address and the token in `app/.env.local` and reload the app. The phone and the laptop have to be on the same network.
+
+```sh
+EXPO_PUBLIC_RELAY_URL=http://192.168.1.10:8765
+EXPO_PUBLIC_RELAY_TOKEN=the value of RELAY_TOKEN
+```
+
+The app posts `{"packet": "@TASK,1,...*CCCC"}` to `/task`, without the line ending, with the token in an `X-Relay-Token` header. A missing or wrong token gets status 401 and never reaches the robot. The relay then checks the layout, the ranges and the CRC first. A packet that fails a check never reaches the robot, and the answer is status 400 with `{"error": "..."}`. A good packet is written with a trailing LF, and the relay waits for `ACK,<sequence>` or `NAK` among the robot's other output. It then answers with status 200 and one of `{"result": "ACK", "sequence": 1}`, `{"result": "NAK"}` or `{"result": "TIMEOUT"}`. An `ACK` with a different sequence number belongs to an older packet and is not taken as the reply. Only one packet is in flight at a time, so a second request waits for the first. `GET /status` answers `{"ok": true, "serial": "/dev/cu.usbmodem..."}`. If the USB connection drops, both answer status 503 until the relay is restarted.
+
+The same exchange can be tried without the phone.
+
+```sh
+curl -s http://192.168.1.10:8765/status
+curl -s -X POST http://192.168.1.10:8765/task -H 'Content-Type: application/json' -H "X-Relay-Token: $RELAY_TOKEN" -d '{"packet": "@TASK,1,1,200,300,400,500*6CF8"}'
+```
+
+Everything the robot prints is copied to standard output, so the relay also works as a serial monitor. Its own messages go to standard error. Web pages get no CORS header by default, so a browser page cannot read its answers. The Expo web build needs one, so pass that page's origin, for example `--web-origin http://localhost:8081`, and only that origin is allowed. The token travels in plain HTTP, so run the relay only on a network you trust. Close any other terminal program first, because only one program can hold the port.
+
+The robot still never moves when a packet arrives. An ACK only means that the task was stored.
+
+The checks for the relay use a pseudo-terminal in place of the board and run with this command.
+
+```sh
+python3 -B -m unittest discover -s test -p test_relay.py
 ```
 
 ## Sending through the ESP-AT bridge

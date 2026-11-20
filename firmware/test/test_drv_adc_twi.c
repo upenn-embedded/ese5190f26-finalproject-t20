@@ -1,10 +1,13 @@
 /*
- * test_drv_adc_twi.c - laptop tests for two drivers, run against the fake
+ * test_drv_adc_twi.c - laptop tests for three drivers, run against the fake
  * registers in test/fake_avr:
  *
- *   adc.c  the 1 ms scan of the four cliff sensors and the FSR, and the brake
- *          it applies from inside the ADC interrupt (SRS-07)
- *   twi.c  the polled I2C host that the IMU driver uses
+ *   adc.c    the 1 ms scan of PD0 to PD7: the four cliff sensors, the FSR
+ *            (its divider and OP1's output), the IR sensor and the 5 V rail;
+ *            the brake it applies from inside the ADC interrupt (SRS-07);
+ *            and the averages of PD4 to PD7 that it hands the main loop
+ *   opamp.c  OP1 set up as the unity-gain buffer for the FSR
+ *   twi.c    the polled I2C host that the IMU driver uses
  *
  * For the ADC the test plays the hardware: it calls adc_tick_isr() as the
  * 1 ms timer would, puts a reading in ADC0.RES and calls the result
@@ -14,20 +17,25 @@
  *
  * The fake registers do not clear flags or start conversions on their own, so
  * this only shows how the drivers react to the values put in. Timing on the
- * real chip (the 5 ms of SRS-07) still has to be measured on the board.
+ * real chip (the 5 ms of SRS-07, the length of a scan) and the analog
+ * behavior of the op amp still have to be measured on the board.
  */
 #include <avr/io.h>
 
 #include <stdbool.h>
 #include <stdint.h>
+#include <string.h>
 
 #include "adc.h"
 #include "cliff.h"
 #include "config.h"
 #include "motor.h"
+#include "opamp.h"
 #include "test.h"
+#include "tick.h"
 #include "twi.h"
 
+void TCB0_INT_vect(void);
 void ADC0_RESRDY_vect(void);
 
 /* ---- ADC helpers ------------------------------------------------------------------ */
@@ -52,15 +60,27 @@ adc_result(uint16_t raw) {
     ADC0_RESRDY_vect();
 }
 
-/* One healthy millisecond: the tick starts a scan and all five results arrive. */
+/* One healthy millisecond: the tick starts a scan and all eight results arrive, in channel order. */
+static void
+adc_scan_all(const uint16_t v[ADC_SCAN_CHANNELS]) {
+    adc_tick_isr();
+    for (uint8_t ch = 0; ch < ADC_SCAN_CHANNELS; ch++) {
+        adc_result(v[ch]);
+    }
+}
+
+/* A scan with the four cliff readings and the FSR pin given. The FSR buffer, the IR sensor and the rail read 0. */
 static void
 adc_scan(uint16_t s0, uint16_t s1, uint16_t s2, uint16_t s3, uint16_t fsr) {
-    adc_tick_isr();
-    adc_result(s0);
-    adc_result(s1);
-    adc_result(s2);
-    adc_result(s3);
-    adc_result(fsr);
+    const uint16_t v[ADC_SCAN_CHANNELS] = {s0, s1, s2, s3, fsr, 0, 0, 0};
+    adc_scan_all(v);
+}
+
+/* A scan with every cliff sensor on the surface and the four measured inputs given. */
+static void
+adc_scan_analog(uint16_t fsr_pin, uint16_t fsr_buf, uint16_t ir, uint16_t rail) {
+    const uint16_t v[ADC_SCAN_CHANNELS] = {AT_CLEAR, AT_CLEAR, AT_CLEAR, AT_CLEAR, fsr_pin, fsr_buf, ir, rail};
+    adc_scan_all(v);
 }
 
 /* A scan where every cliff sensor is on the surface except one. */
@@ -105,12 +125,20 @@ test_adc_init_registers(void) {
     /* Garbage in the registers that must end up zero, so those checks can fail. */
     ADC0.CTRLB = 0xff;
     ADC0.MUXPOS = 0x1f;
+    /* And a pull-up with the digital buffer on, on every analog pin, which adc_init() has to undo. */
+    PORTD.PIN4CTRL = PORT_PULLUPEN_bm;
+    PORTD.PIN5CTRL = PORT_PULLUPEN_bm;
+    PORTD.PIN6CTRL = PORT_PULLUPEN_bm;
+    PORTD.PIN7CTRL = PORT_PULLUPEN_bm;
     adc_init();
 
     /* Enabled, 12 bit (the thresholds are 12-bit counts), no free running: each scan is started by the tick. */
     CHECK_EQ(ADC0.CTRLA, ADC_ENABLE_bm | ADC_RESSEL_12BIT_gc);
     CHECK_EQ(ADC0.CTRLB, ADC_SAMPNUM_NONE_gc);
-    /* 24 MHz / 24 = 1 MHz ADC clock. Five conversions then fit well inside one 1 ms tick. */
+    /*
+     * 24 MHz / 24 = 1 MHz ADC clock. With 15 extra sample cycles a
+     * conversion is about 30 us, so all eight fit well inside one 1 ms tick.
+     */
     CHECK_EQ(ADC0.CTRLC, ADC_PRESC_DIV24_gc);
     CHECK_EQ(ADC0.CTRLD, ADC_INITDLY_DLY32_gc);
     CHECK_EQ(ADC0.SAMPCTRL, 15);
@@ -121,8 +149,9 @@ test_adc_init_registers(void) {
     CHECK_EQ(ADC0.INTCTRL, ADC_RESRDY_bm);
     CHECK_EQ(ADC0.INTFLAGS, ADC_RESRDY_bm);
 
-    /* PD0 to PD4 are inputs. */
-    CHECK_EQ(PORTD.DIRCLR, 0x1f);
+    /* PD0 to PD7 are all inputs. PD5 is driven by OP1, so the port must not drive it as well. */
+    CHECK_EQ(PORTD.DIRCLR, 0xff);
+    CHECK_EQ(PORTD.DIRSET, 0x00);
     /*
      * Cliff inputs: digital buffer off (0x04) and pull-up on (0x08). The
      * pull-up is what makes an unplugged sensor read high, which is an edge.
@@ -133,6 +162,20 @@ test_adc_init_registers(void) {
     CHECK_EQ(PORTD.PIN3CTRL, 0x0c);
     /* The FSR is a resistor divider, so no pull-up there: it would shift the reading. */
     CHECK_EQ(PORTD.PIN4CTRL, 0x04);
+    /* The same for OP1's output, the Sharp divider and the rail divider: digital buffer off, no pull-up. */
+    CHECK_EQ(PORTD.PIN5CTRL, 0x04);
+    CHECK_EQ(PORTD.PIN6CTRL, 0x04);
+    CHECK_EQ(PORTD.PIN7CTRL, 0x04);
+    CHECK_EQ(PORTD.PIN5CTRL, PORT_ISC_INPUT_DISABLE_gc);
+
+    /* The measured inputs start from nothing: no scan yet, so the averages are the (zero) latest samples. */
+    adc_analog_t a = {1, 1, 1, 1, 1};
+    adc_take_analog(&a);
+    CHECK_EQ(a.frames, 0);
+    CHECK_EQ(a.fsr, 0);
+    CHECK_EQ(a.fsr_pin, 0);
+    CHECK_EQ(a.ir, 0);
+    CHECK_EQ(a.rail, 0);
 }
 
 static void
@@ -175,33 +218,54 @@ test_adc_tick_starts_scan_at_channel_0(void) {
 }
 
 static void
-test_adc_scan_walks_five_channels(void) {
+test_adc_scan_walks_eight_channels(void) {
+    /* The input each result selects next: PD0..PD7 are AIN0..AIN7, in pin order. */
+    static const uint8_t next_mux[ADC_SCAN_CHANNELS - 1u] = {
+        ADC_MUXPOS_AIN1_gc, ADC_MUXPOS_AIN2_gc, ADC_MUXPOS_AIN3_gc, ADC_MUXPOS_AIN4_gc, ADC_MUXPOS_AIN5_gc, ADC_MUXPOS_AIN6_gc, ADC_MUXPOS_AIN7_gc,
+    };
     adc_snapshot_t snap;
+    adc_analog_t a;
 
     adc_start_unlocked();
     adc_snapshot(&snap);
     CHECK_EQ(snap.frames, 1); /* the scan done by adc_start_unlocked() */
+    adc_take_analog(&a);
+    CHECK_EQ(a.frames, 1);
 
     adc_tick_isr();
-    for (uint8_t ch = 0; ch < 4; ch++) {
+    CHECK_EQ(ADC0.MUXPOS, ADC_MUXPOS_AIN0_gc);
+    for (uint8_t ch = 0; ch < ADC_SCAN_CHANNELS - 1u; ch++) {
         ADC0.COMMAND = 0;
         ADC0.INTFLAGS = 0;
         adc_result((uint16_t) (100u + ch));
-        /* The next input is selected and its conversion started. PD0..PD4 are AIN0..AIN4. */
+        /* The next input is selected and its conversion started. */
+        CHECK_EQ(ADC0.MUXPOS, next_mux[ch]);
         CHECK_EQ(ADC0.MUXPOS, ch + 1);
         CHECK_EQ(ADC0.COMMAND, ADC_STCONV_bm);
         CHECK_EQ(ADC0.INTFLAGS, ADC_RESRDY_bm);
+        /* Seven of eight results are not a frame yet, for the cliff logic or for the sums. */
+        adc_snapshot(&snap);
+        CHECK_EQ(snap.frames, 1);
     }
-    /* Four of five results are not a frame yet. */
-    adc_snapshot(&snap);
-    CHECK_EQ(snap.frames, 1);
+    adc_take_analog(&a);
+    CHECK_EQ(a.frames, 0);
 
-    /* The fifth result ends the scan: no sixth conversion, and the frame counter moves. */
+    /* The eighth result ends the scan: no ninth conversion, and the frame counter moves. */
     ADC0.COMMAND = 0;
-    adc_result(104);
+    adc_result(107);
     CHECK_EQ(ADC0.COMMAND, 0);
     adc_snapshot(&snap);
     CHECK_EQ(snap.frames, 2);
+
+    /* Each result landed in the slot of the pin it was taken from. */
+    for (uint8_t ch = 0; ch < ADC_SENSOR_CHANNELS; ch++) {
+        CHECK_EQ(snap.raw[ch], 100u + ch);
+    }
+    adc_take_analog(&a);
+    CHECK_EQ(a.frames, 1);
+    CHECK_EQ(a.fsr_pin, 104);
+    CHECK_EQ(a.ir, 106);
+    CHECK_EQ(a.rail, 107);
 
     /* The next tick starts over at channel 0 right away. */
     adc_tick_isr();
@@ -232,6 +296,14 @@ test_adc_snapshot_returns_samples(void) {
     adc_tick_isr();
     adc_snapshot(&snap);
     CHECK_EQ(snap.age_ms, 1);
+
+    /* The A line keeps its five values: the snapshot's FSR slot is PD4, the divider itself, never OP1's output. */
+    adc_start_unlocked();
+    adc_scan_analog(1234, 2345, 3456, 3210);
+    adc_snapshot(&snap);
+    CHECK_EQ(snap.raw[ADC_FSR_CHANNEL], 1234);
+    CHECK_EQ(ADC_FSR_CHANNEL, ADC_FSR_RAW_CHANNEL);
+    CHECK_EQ(sizeof snap.raw / sizeof snap.raw[0], 5);
 }
 
 /* ---- ADC: the cliff brake (SRS-07) -------------------------------------------------- */
@@ -241,7 +313,7 @@ test_adc_trip_brakes_inside_interrupt(void) {
     for (uint8_t sensor = 0; sensor < 4; sensor++) {
         adc_start_unlocked();
         adc_tick_isr();
-        for (uint8_t ch = 0; ch < ADC_SENSOR_CHANNELS; ch++) {
+        for (uint8_t ch = 0; ch < ADC_SCAN_CHANNELS; ch++) {
             adc_result(ch == sensor ? AT_TRIP : AT_CLEAR);
             if (ch < sensor) {
                 /* Safe readings before the edge do nothing. */
@@ -281,6 +353,27 @@ test_adc_fsr_never_trips(void) {
     CHECK_EQ(snap.raw[ADC_FSR_CHANNEL], 4095);
     CHECK_EQ(snap.unsafe_mask, 0x00);
     CHECK_EQ(snap.latched_mask, 0x00);
+
+    /*
+     * Neither are the other measured inputs: OP1's output follows the FSR,
+     * a block close to the IR sensor reads high, and the rail divider sits
+     * near 3100 counts all the time. Full scale and the cliff trip value on
+     * all four never brake and never touch the cliff state.
+     */
+    static const uint16_t high[] = {4095, AT_TRIP};
+    for (uint8_t i = 0; i < 2; i++) {
+        adc_start_unlocked();
+        for (uint8_t k = 0; k < 10; k++) {
+            adc_scan_analog(high[i], high[i], high[i], high[i]);
+        }
+        CHECK(!motor_locked());
+        CHECK_EQ(PORTC.OUTSET, 0);
+        CHECK(adc_can_clear());
+        adc_snapshot(&snap);
+        CHECK_EQ(snap.valid_mask, 0x0f);
+        CHECK_EQ(snap.unsafe_mask, 0x00);
+        CHECK_EQ(snap.latched_mask, 0x00);
+    }
 }
 
 static void
@@ -299,8 +392,18 @@ test_adc_can_clear_needs_every_sensor(void) {
         CHECK_EQ(snap.valid_mask, (1u << (ch + 1u)) - 1u);
         CHECK_EQ(snap.unsafe_mask, 0x0fu & ~snap.valid_mask);
     }
-    adc_result(AT_CLEAR);
-    adc_result(0);
+    adc_result(AT_CLEAR); /* the fourth cliff sensor */
+    /*
+     * Every cliff sensor is read and safe now, but the readings only count
+     * as fresh once the whole scan is in, after the eighth result.
+     */
+    for (uint8_t ch = CLIFF_COUNT; ch < ADC_SCAN_CHANNELS; ch++) {
+        adc_snapshot(&snap);
+        CHECK_EQ(snap.valid_mask, 0x0f);
+        CHECK_EQ(snap.unsafe_mask, 0x00);
+        CHECK(!adc_can_clear());
+        adc_result(0);
+    }
     CHECK(adc_can_clear());
     /* Safe readings allow an unlock. They never unlock by themselves. */
     CHECK(motor_locked());
@@ -426,11 +529,9 @@ test_adc_lost_conversion_restarts_scan(void) {
     CHECK_EQ(ADC0.COMMAND, ADC_STCONV_bm);
 
     /* The restarted scan fills the slots from channel 0 and counts as one frame. */
-    adc_result(11);
-    adc_result(12);
-    adc_result(13);
-    adc_result(14);
-    adc_result(15);
+    for (uint8_t ch = 0; ch < ADC_SCAN_CHANNELS; ch++) {
+        adc_result((uint16_t) (11u + ch));
+    }
     adc_snapshot(&snap);
     CHECK_EQ(snap.raw[0], 11);
     CHECK_EQ(snap.raw[1], 12);
@@ -448,7 +549,10 @@ test_adc_set_threshold_validation(void) {
     adc_snapshot_t snap;
 
     adc_start_unlocked();
-    CHECK(!adc_set_threshold(4, 2000, 1500));   /* channel 4 is the FSR, not a cliff sensor */
+    CHECK(!adc_set_threshold(4, 2000, 1500)); /* channel 4 is the FSR, not a cliff sensor */
+    CHECK(!adc_set_threshold(5, 2000, 1500)); /* and 5 to 7 are OP1's output, the IR sensor and the rail */
+    CHECK(!adc_set_threshold(6, 2000, 1500));
+    CHECK(!adc_set_threshold(7, 2000, 1500));
     CHECK(!adc_set_threshold(255, 2000, 1500)); /* far out of range must not index the tables */
     CHECK(!adc_set_threshold(0, 2000, 2000));   /* clear has to be below trip */
     CHECK(!adc_set_threshold(0, 1500, 2000));
@@ -561,12 +665,340 @@ test_adc_critical_sections_restore_sreg(void) {
     CHECK(!adc_set_threshold(9, 2000, 1500));
     CHECK_EQ(SREG & FAKE_SREG_I, FAKE_SREG_I);
 
+    adc_analog_t a;
+    adc_take_analog(&a);
+    CHECK_EQ(SREG & FAKE_SREG_I, FAKE_SREG_I);
+
     /* Called with interrupts off (the unlock command does that): they must not be switched on. */
     SREG = 0;
     adc_snapshot(&snap);
     CHECK_EQ(SREG & FAKE_SREG_I, 0);
     CHECK(adc_set_threshold(0, 2100, 1600));
     CHECK_EQ(SREG & FAKE_SREG_I, 0);
+    adc_take_analog(&a);
+    CHECK_EQ(SREG & FAKE_SREG_I, 0);
+}
+
+/* ---- ADC: the averages of the measured inputs --------------------------------------------- */
+
+/* The eight results of a scan that is already running, without a tick in front. */
+static void
+adc_results(const uint16_t v[ADC_SCAN_CHANNELS]) {
+    for (uint8_t ch = 0; ch < ADC_SCAN_CHANNELS; ch++) {
+        adc_result(v[ch]);
+    }
+}
+
+/* adc_start_unlocked(), then one take, so the sums hold nothing yet. */
+static void
+adc_start_analog(void) {
+    adc_analog_t a;
+
+    adc_start_unlocked();
+    adc_take_analog(&a);
+}
+
+/* What adc_take_analog() should give: sum / n to the nearest count, ties rounded up. */
+static uint16_t
+want_average(uint32_t sum, uint32_t n) {
+    return (uint16_t) ((sum + n / 2u) / n);
+}
+
+static void
+test_adc_analog_averages(void) {
+    adc_analog_t a;
+
+    adc_start_unlocked();
+    adc_take_analog(&a); /* the scan of adc_start_unlocked(), with 0 on the measured inputs */
+    CHECK_EQ(a.frames, 1);
+    CHECK_EQ(a.fsr_pin, 0);
+
+    /* Three scans: each average is the sum over them divided by three, rounded. */
+    adc_scan_analog(100, 1000, 2000, 3000);
+    adc_scan_analog(101, 1001, 2002, 3003);
+    adc_scan_analog(103, 1003, 2004, 3005);
+    adc_take_analog(&a);
+    CHECK_EQ(a.frames, 3);
+    CHECK_EQ(a.fsr_pin, 101); /* 304 / 3 = 101.3 */
+    CHECK_EQ(a.ir, 2002);     /* 6006 / 3 */
+    CHECK_EQ(a.rail, 3003);   /* 9008 / 3 = 3002.7 */
+    CHECK_EQ(a.fsr, FSR_USE_BUFFER ? 1001 : 101);
+
+    /* A tie rounds up: (100 + 101) / 2 = 100.5. */
+    adc_scan_analog(100, 100, 100, 100);
+    adc_scan_analog(101, 101, 101, 101);
+    adc_take_analog(&a);
+    CHECK_EQ(a.frames, 2);
+    CHECK_EQ(a.fsr_pin, 101);
+    CHECK_EQ(a.fsr, 101);
+    CHECK_EQ(a.ir, 101);
+    CHECK_EQ(a.rail, 101);
+
+    /*
+     * Random 12-bit readings, 1 to 60 scans per take, against the exact
+     * rounded average. Small sums take the 16-bit division in adc.c and
+     * large ones the 32-bit one; both must be seen.
+     */
+    uint32_t seed = 12345u;
+    int small_sums = 0;
+    int large_sums = 0;
+    for (int round = 0; round < 400; round++) {
+        uint32_t sum[4] = {0, 0, 0, 0};
+        seed = seed * 1103515245u + 12345u;
+        uint32_t n = 1u + (seed >> 8) % 60u;
+        for (uint32_t k = 0; k < n; k++) {
+            uint16_t v[4];
+            for (int c = 0; c < 4; c++) {
+                seed = seed * 1103515245u + 12345u;
+                v[c] = (uint16_t) ((seed >> 8) % 4096u);
+                sum[c] += v[c];
+            }
+            adc_scan_analog(v[0], v[1], v[2], v[3]);
+        }
+        adc_take_analog(&a);
+        CHECK_EQ(a.frames, n);
+        CHECK_EQ(a.fsr_pin, want_average(sum[0], n));
+        CHECK_EQ(a.fsr, want_average(sum[FSR_USE_BUFFER ? 1 : 0], n));
+        CHECK_EQ(a.ir, want_average(sum[2], n));
+        CHECK_EQ(a.rail, want_average(sum[3], n));
+        for (int c = 0; c < 4; c++) {
+            if (sum[c] <= 65535u - n) {
+                small_sums++;
+            } else {
+                large_sums++;
+            }
+        }
+    }
+    CHECK(small_sums > 100);
+    CHECK(large_sums > 100);
+}
+
+static void
+test_adc_take_restarts_the_sums(void) {
+    adc_analog_t a;
+
+    adc_start_analog();
+    adc_scan_analog(500, 600, 700, 800);
+    adc_scan_analog(502, 602, 702, 802);
+    adc_take_analog(&a);
+    CHECK_EQ(a.frames, 2);
+    CHECK_EQ(a.fsr_pin, 501);
+    CHECK_EQ(a.ir, 701);
+
+    /* Right after a take no new scan has finished: frames is 0 and the latest samples stand in for the averages. */
+    adc_take_analog(&a);
+    CHECK_EQ(a.frames, 0);
+    CHECK_EQ(a.fsr_pin, 502);
+    CHECK_EQ(a.fsr, FSR_USE_BUFFER ? 602 : 502);
+    CHECK_EQ(a.ir, 702);
+    CHECK_EQ(a.rail, 802);
+
+    /* The next take holds only the scans since the previous one. */
+    adc_scan_analog(10, 20, 30, 40);
+    adc_take_analog(&a);
+    CHECK_EQ(a.frames, 1);
+    CHECK_EQ(a.fsr_pin, 10);
+    CHECK_EQ(a.fsr, FSR_USE_BUFFER ? 20 : 10);
+    CHECK_EQ(a.ir, 30);
+    CHECK_EQ(a.rail, 40);
+}
+
+static void
+test_adc_take_counts_whole_scans(void) {
+    adc_analog_t a;
+
+    adc_start_analog();
+    adc_scan_analog(100, 200, 300, 400);
+    adc_take_analog(&a);
+    CHECK_EQ(a.frames, 1);
+
+    /* A scan that has got as far as channel 5 is not in the sums yet. */
+    adc_tick_isr();
+    for (uint8_t ch = 0; ch < CLIFF_COUNT; ch++) {
+        adc_result(AT_CLEAR);
+    }
+    adc_result(111);
+    adc_result(222);
+    adc_take_analog(&a);
+    CHECK_EQ(a.frames, 0);
+    /* With no whole scan the latest samples are handed out: the new ones of channels 4 and 5, the older ones of 6 and 7. */
+    CHECK_EQ(a.fsr_pin, 111);
+    CHECK_EQ(a.fsr, FSR_USE_BUFFER ? 222 : 111);
+    CHECK_EQ(a.ir, 300);
+    CHECK_EQ(a.rail, 400);
+
+    /* The rest of that scan arrives, and the whole scan counts in the next take. */
+    adc_result(333);
+    adc_result(444);
+    adc_take_analog(&a);
+    CHECK_EQ(a.frames, 1);
+    CHECK_EQ(a.fsr_pin, 111);
+    CHECK_EQ(a.fsr, FSR_USE_BUFFER ? 222 : 111);
+    CHECK_EQ(a.ir, 333);
+    CHECK_EQ(a.rail, 444);
+
+    /*
+     * A scan whose conversion of channel 6 is lost. The tick gives it up
+     * after CLIFF_STALE_MS and starts over at channel 0. The readings it got
+     * from channels 4 and 5 are overwritten by the new scan before that one
+     * is counted, so only the new scan reaches the sums.
+     */
+    adc_tick_isr();
+    for (uint8_t ch = 0; ch < CLIFF_COUNT; ch++) {
+        adc_result(AT_CLEAR);
+    }
+    adc_result(3000);
+    adc_result(3000);
+    for (uint8_t t = 0; t < CLIFF_STALE_MS; t++) {
+        adc_tick_isr();
+    }
+    CHECK_EQ(ADC0.MUXPOS, ADC_MUXPOS_AIN0_gc); /* the new scan has started */
+    const uint16_t fresh[ADC_SCAN_CHANNELS] = {AT_CLEAR, AT_CLEAR, AT_CLEAR, AT_CLEAR, 50, 60, 70, 80};
+    adc_results(fresh);
+    adc_take_analog(&a);
+    CHECK_EQ(a.frames, 1);
+    CHECK_EQ(a.fsr_pin, 50);
+    CHECK_EQ(a.fsr, FSR_USE_BUFFER ? 60 : 50);
+    CHECK_EQ(a.ir, 70);
+    CHECK_EQ(a.rail, 80);
+}
+
+static void
+test_adc_frame_saturation(void) {
+    adc_analog_t a;
+    adc_snapshot_t snap;
+
+    /* 255 scans at full scale on all four inputs: the largest sums there can be, 255 * 4095. */
+    adc_start_analog();
+    for (int i = 0; i < 255; i++) {
+        adc_scan_analog(4095, 4095, 4095, 4095);
+    }
+    /* 45 more at zero, as if the main loop had been stuck for 300 ms. They change neither the count nor the sums. */
+    for (int i = 0; i < 45; i++) {
+        adc_scan_analog(0, 0, 0, 0);
+    }
+    adc_take_analog(&a);
+    CHECK_EQ(a.frames, 255); /* not 300 - 256 = 44, which a counter that wraps would say */
+    CHECK_EQ(a.fsr_pin, 4095);
+    CHECK_EQ(a.fsr, 4095);
+    CHECK_EQ(a.ir, 4095);
+    CHECK_EQ(a.rail, 4095);
+
+    /* The cliff side counted every scan and stayed unlocked: the limit only concerns the sums. */
+    adc_snapshot(&snap);
+    CHECK_EQ(snap.frames, 1 + 300);
+    CHECK(!motor_locked());
+    CHECK(adc_can_clear());
+
+    /* After the take everything starts over. */
+    adc_scan_analog(7, 8, 9, 10);
+    adc_take_analog(&a);
+    CHECK_EQ(a.frames, 1);
+    CHECK_EQ(a.fsr_pin, 7);
+    CHECK_EQ(a.fsr, FSR_USE_BUFFER ? 8 : 7);
+    CHECK_EQ(a.ir, 9);
+    CHECK_EQ(a.rail, 10);
+
+    /* Right at the limit: the 255th scan still counts, the 256th does not. */
+    for (int i = 0; i < 254; i++) {
+        adc_scan_analog(1000, 1000, 1000, 1000);
+    }
+    adc_scan_analog(1255, 1255, 1255, 1255);
+    adc_scan_analog(4095, 4095, 4095, 4095);
+    adc_take_analog(&a);
+    CHECK_EQ(a.frames, 255);
+    CHECK_EQ(a.fsr_pin, want_average(254u * 1000u + 1255u, 255u));
+    CHECK_EQ(a.rail, 1001);
+}
+
+static void
+test_adc_fsr_channel_choice(void) {
+    adc_analog_t a;
+
+    /*
+     * FSR_USE_BUFFER picks where the force comes from: OP1's output on PD5
+     * when it is 1, the divider on PD4 when it is 0. fsr_pin is always PD4,
+     * so the two can be compared to check the buffer on the robot.
+     */
+    adc_start_analog();
+    adc_scan_analog(1111, 2222, 0, 0);
+    adc_take_analog(&a);
+    CHECK_EQ(a.fsr_pin, 1111);
+#if FSR_USE_BUFFER
+    CHECK_EQ(a.fsr, 2222);
+#else
+    CHECK_EQ(a.fsr, 1111);
+#endif
+
+    /* The IR sensor and the rail never stand in for the force. */
+    adc_scan_analog(0, 0, 3333, 3444);
+    adc_take_analog(&a);
+    CHECK_EQ(a.fsr, 0);
+    CHECK_EQ(a.fsr_pin, 0);
+    CHECK_EQ(a.ir, 3333);
+    CHECK_EQ(a.rail, 3444);
+}
+
+/* ---- OPAMP: the FSR buffer ------------------------------------------------------------------ */
+
+static void
+test_opamp_init_registers(void) {
+    fake_avr_reset();
+    /* What old code or a debugger session might leave: every op amp on, the ladder connected, the reduced input range. */
+    OPAMP.OP0CTRLA = OPAMP_ALWAYSON_bm | OPAMP_OP0CTRLA_OUTMODE_NORMAL_gc;
+    OPAMP.OP2CTRLA = OPAMP_ALWAYSON_bm | OPAMP_OP2CTRLA_OUTMODE_NORMAL_gc;
+    OPAMP.OP1RESMUX = 0xff;
+    OPAMP.OP1INMUX = 0xff;
+    OPAMP.PWRCTRL = OPAMP_PWRCTRL_IRSEL_REDUCED_gc;
+    OPAMP.TIMEBASE = 0x01; /* the reset value on the chip */
+    /* The factory offset calibration, which must survive. */
+    OPAMP.OP0CAL = 0x5a;
+    OPAMP.OP1CAL = 0xa5;
+    OPAMP.OP2CAL = 0x3c;
+
+    opamp_init();
+
+#if FSR_USE_BUFFER
+    /* 24 MHz: 24 peripheral clock cycles make 1 us, and the field takes one less. */
+    CHECK_EQ(OPAMP.TIMEBASE, 23);
+    /* Full, rail-to-rail input range (IRSEL 0). */
+    CHECK_EQ(OPAMP.PWRCTRL, 0x00);
+    /* + from the INP pin, PD4 (MUXPOS 0), - from OP1's own output (MUXNEG 2 in bits 4..6): the unity-gain buffer. */
+    CHECK_EQ(OPAMP.OP1INMUX, 0x20);
+    CHECK_EQ(OPAMP.OP1INMUX, OPAMP_OP1INMUX_MUXPOS_INP_gc | OPAMP_OP1INMUX_MUXNEG_OUT_gc);
+    /* No resistor ladder: top and bottom both disconnected. */
+    CHECK_EQ(OPAMP.OP1RESMUX, 0x00);
+    /* The longest settling time, 127 us, because the load's own is not known. */
+    CHECK_EQ(OPAMP.OP1SETTLE, 127);
+    /* Always on (bit 0), output driver in normal mode (OUTMODE 1, bits 2..3), no events, off in standby. */
+    CHECK_EQ(OPAMP.OP1CTRLA, 0x05);
+    CHECK_EQ(OPAMP.OP1CTRLA, OPAMP_ALWAYSON_bm | OPAMP_OP1CTRLA_OUTMODE_NORMAL_gc);
+    /* The block is enabled. */
+    CHECK_EQ(OPAMP.CTRLA, OPAMP_ENABLE_bm);
+    /* OP0 would drive PD2, a cliff sensor input, and OP2 sits on PE1 to PE3: both off with their outputs off. */
+    CHECK_EQ(OPAMP.OP0CTRLA, 0);
+    CHECK_EQ(OPAMP.OP2CTRLA, 0);
+#else
+    /* The FSR is read from PD4 directly: the whole OPAMP block stays off. */
+    CHECK_EQ(OPAMP.CTRLA, 0);
+#endif
+    CHECK_EQ(OPAMP.OP0CAL, 0x5a);
+    CHECK_EQ(OPAMP.OP1CAL, 0xa5);
+    CHECK_EQ(OPAMP.OP2CAL, 0x3c);
+
+    /* The op amp setup leaves the pins to adc_init(), and adc_init() leaves the op amps alone. */
+    CHECK_EQ(PORTD.PIN4CTRL, 0);
+    CHECK_EQ(PORTD.PIN5CTRL, 0);
+    CHECK_EQ(PORTD.DIRSET, 0);
+    CHECK_EQ(PORTD.DIRCLR, 0);
+    OPAMP_t before = OPAMP;
+    motor_init();
+    adc_init();
+    CHECK_EQ(memcmp((const void *) &before, (const void *) &OPAMP, sizeof before), 0);
+    /* After both, PD4 and PD5 are analog inputs: OP1 drives PD5 and the ADC reads both. */
+    CHECK_EQ(PORTD.DIRCLR & 0x30, 0x30);
+    CHECK_EQ(PORTD.PIN4CTRL, PORT_ISC_INPUT_DISABLE_gc);
+    CHECK_EQ(PORTD.PIN5CTRL, PORT_ISC_INPUT_DISABLE_gc);
 }
 
 /* ---- I2C helpers --------------------------------------------------------------------- */
@@ -578,11 +1010,11 @@ test_adc_critical_sections_restore_sreg(void) {
 
 /* What the test writes to MSTATUS, named for what just happened on the bus. */
 #define BUS_IDLE     ((uint8_t) TWI_BUSSTATE_IDLE_gc)
-#define BUS_BUSY     ((uint8_t) TWI_BUSSTATE_BUSY_gc)                                 /* someone else, or a stuck line */
-#define BUS_SHIFTING ((uint8_t) TWI_BUSSTATE_OWNER_gc)                                /* our byte is still on the wire */
-#define BUS_ACKED    ((uint8_t) (TWI_BUSSTATE_OWNER_gc | TWI_WIF_bm))                 /* byte sent, device answered ACK */
+#define BUS_BUSY     ((uint8_t) TWI_BUSSTATE_BUSY_gc)                                /* someone else, or a stuck line */
+#define BUS_SHIFTING ((uint8_t) TWI_BUSSTATE_OWNER_gc)                               /* our byte is still on the wire */
+#define BUS_ACKED    ((uint8_t) (TWI_BUSSTATE_OWNER_gc | TWI_WIF_bm))                /* byte sent, device answered ACK */
 #define BUS_NACKED   ((uint8_t) (TWI_BUSSTATE_OWNER_gc | TWI_WIF_bm | TWI_RXACK_bm)) /* byte sent, nobody answered */
-#define BUS_RECEIVED ((uint8_t) (TWI_BUSSTATE_OWNER_gc | TWI_RIF_bm))                 /* a data byte is waiting in MDATA */
+#define BUS_RECEIVED ((uint8_t) (TWI_BUSSTATE_OWNER_gc | TWI_RIF_bm))                /* a data byte is waiting in MDATA */
 
 /* What the driver should write to MCTRLB. */
 #define CMD_ACK_AND_NEXT  0x02u /* ACK (bit 2 clear) and receive another byte (command 2) */
@@ -616,6 +1048,24 @@ twi_step_receive(uint8_t value, uint32_t now_ms) {
         CHECK_EQ(TWI0.MCTRLA, TWI_ENABLE_bm);                                                                                                                                                          \
         CHECK_EQ(TWI0.MSTATUS, BUS_IDLE);                                                                                                                                                              \
     } while (0)
+
+/*
+ * Nothing else starts a cliff scan: the 1 ms timer interrupt does. If that
+ * call were lost the sensors would never be read again and the robot would
+ * sit locked. Each timer interrupt must leave a conversion of channel 0
+ * running.
+ */
+static void
+test_timer_interrupt_starts_the_scan(void) {
+    fake_avr_reset();
+    adc_init();
+    tick_init();
+    ADC0.COMMAND = 0;
+    ADC0.MUXPOS = 0xff;
+    TCB0_INT_vect();
+    CHECK_EQ(ADC0.COMMAND, ADC_STCONV_bm);
+    CHECK_EQ(ADC0.MUXPOS, ADC_MUXPOS_AIN0_gc);
+}
 
 /* ---- I2C: setup ---------------------------------------------------------------------- */
 
@@ -958,6 +1408,25 @@ test_twi_slow_caller_is_not_a_timeout(void) {
 
 /* ---- I2C: requests that must be refused -------------------------------------------------- */
 
+/*
+ * While data bytes are being read, the only flag that should appear is
+ * "byte received". A "byte sent" flag there means the bus and the driver
+ * disagree about where the transfer is, so the driver gives up on it.
+ */
+static void
+test_twi_write_flag_while_reading_fails(void) {
+    twi_start();
+    CHECK(twi_read_register(DEV, 0x22, 2, 0));
+    twi_task(0);            /* address with the write bit */
+    twi_step(BUS_ACKED, 1); /* register number */
+    twi_step(BUS_ACKED, 2); /* repeated start with the read bit */
+    CHECK_EQ(TWI0.MADDR, DEV_READ);
+    twi_step_receive(0x11, 3);
+    CHECK_EQ(twi_result(), TWI_ACTIVE);
+    twi_step(BUS_ACKED, 4);
+    CHECK_TWI_FAILED_AND_RELEASED();
+}
+
 static void
 test_twi_refuses_bad_requests(void) {
     twi_start();
@@ -1054,7 +1523,7 @@ main(void) {
     test_adc_init_registers();
     test_adc_init_locks_motors();
     test_adc_tick_starts_scan_at_channel_0();
-    test_adc_scan_walks_five_channels();
+    test_adc_scan_walks_eight_channels();
     test_adc_snapshot_returns_samples();
     test_adc_trip_brakes_inside_interrupt();
     test_adc_fsr_never_trips();
@@ -1066,6 +1535,15 @@ main(void) {
     test_adc_new_thresholds_are_used();
     test_adc_clear_latch();
     test_adc_critical_sections_restore_sreg();
+    test_adc_analog_averages();
+    test_adc_take_restarts_the_sums();
+    test_adc_take_counts_whole_scans();
+    test_adc_frame_saturation();
+    test_adc_fsr_channel_choice();
+
+    test_opamp_init_registers();
+
+    test_timer_interrupt_starts_the_scan();
 
     test_twi_init_registers();
     test_twi_read_three_bytes();
@@ -1076,6 +1554,7 @@ main(void) {
     test_twi_timeout_without_progress();
     test_twi_timeout_restarts_on_progress();
     test_twi_slow_caller_is_not_a_timeout();
+    test_twi_write_flag_while_reading_fails();
     test_twi_refuses_bad_requests();
     test_twi_refuses_while_active();
     test_twi_new_transfer_after_done_and_failed();

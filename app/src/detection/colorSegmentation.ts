@@ -1,12 +1,17 @@
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import { toByteArray } from 'base64-js';
 import { decode } from 'jpeg-js';
-import { convexHull, pointInBoundary } from '../geometry';
-import { DetectedObject, Photo, Point, RectBoundary } from '../types';
+import { BOARD_X_MM, BOARD_Y_MM, imageToBoardMap, insideBoard, PlaneMap } from '../board';
+import { convexHull } from '../geometry';
+import { DetectedObject, Photo, Point, QuadBoundary } from '../types';
 
 const MAX_SIDE = 1600;
 const MAX_OBJECTS = 24;
 const OBJECT_COLORS = ['#0A84FF', '#30D158', '#FF9F0A', '#BF5AF2', '#64D2FF', '#FF375F'];
+// An object counts when its center lies on the board, at least this far inside every edge.
+const CENTER_MARGIN_MM = 5;
+// The tabletop color comes from the outer band of the board, 12 % of its shorter side wide (about 91 mm).
+const COLOR_RING_MM = 0.12 * Math.min(BOARD_X_MM, BOARD_Y_MM);
 
 type Candidate = { area: number; bounds: Bounds; polygon: Point[]; confidence: number };
 type Bounds = { minX: number; minY: number; maxX: number; maxY: number };
@@ -15,9 +20,11 @@ type RoboflowPrediction = { confidence?: number; points?: RoboflowPoint[] };
 type PredictionGroup = { image: { width: number; height: number }; predictions: RoboflowPrediction[] };
 type SamPrediction = { confidence?: number; masks?: unknown[] };
 
-export async function detectObjects(photo: Photo, boundary: RectBoundary): Promise<DetectedObject[]> {
+export async function detectObjects(photo: Photo, boundary: QuadBoundary): Promise<DetectedObject[]> {
   const apiKey = process.env.EXPO_PUBLIC_ROBOFLOW_API_KEY;
   if (!apiKey) throw new Error('Add EXPO_PUBLIC_ROBOFLOW_API_KEY to .env.local, then reload the app.');
+  const toBoard = imageToBoardMap(boundary);
+  if (!toBoard) throw new Error('The board corners do not form a usable outline. Drag each corner onto its marker.');
 
   const scale = Math.min(1, MAX_SIDE / Math.max(photo.width, photo.height));
   const resized = await manipulateAsync(
@@ -57,9 +64,11 @@ export async function detectObjects(photo: Photo, boundary: RectBoundary): Promi
   if (!predictionGroup) throw new Error('The workflow did not return polygon predictions. Check that its output includes the segmentation predictions.');
 
   const source = decode(toByteArray(resized.base64), { useTArray: true, formatAsRGBA: true });
-  const tableColor = estimateTableColor(source.data, source.width, source.height, boundary);
+  const tableColor = estimateTableColor(source.data, source.width, source.height, toBoard);
+  // The board's area in the photo, in the same normalized units as the object outlines.
+  const tableArea = polygonArea(boundary);
   const candidates = predictionGroup.predictions
-    .map((prediction) => polygonCandidate(prediction, predictionGroup.image.width, predictionGroup.image.height, boundary))
+    .map((prediction) => polygonCandidate(prediction, predictionGroup.image.width, predictionGroup.image.height, toBoard, tableArea))
     .filter((candidate): candidate is Candidate => candidate !== null)
     .sort((a, b) => b.confidence - a.confidence || b.area - a.area)
     .filter((candidate, index, all) => all.slice(0, index).every((kept) => boundsIoU(candidate.bounds, kept.bounds) < 0.82))
@@ -74,9 +83,8 @@ export async function detectObjects(photo: Photo, boundary: RectBoundary): Promi
   }));
 }
 
-function polygonCandidate(prediction: RoboflowPrediction, width: number, height: number, boundary: RectBoundary): Candidate | null {
+function polygonCandidate(prediction: RoboflowPrediction, width: number, height: number, toBoard: PlaneMap, tableArea: number): Candidate | null {
   if (!prediction.points || prediction.points.length < 3 || width <= 0 || height <= 0) return null;
-  const aspect = height / width;
   const coordinatesAreNormalized = prediction.points.every((point) => point.x >= 0 && point.x <= 1.01 && point.y >= 0 && point.y <= 1.01);
   const points = prediction.points.map((point) => ({
     x: coordinatesAreNormalized ? point.x : point.x / width,
@@ -85,12 +93,11 @@ function polygonCandidate(prediction: RoboflowPrediction, width: number, height:
   const center = points.reduce((sum, point) => ({ x: sum.x + point.x, y: sum.y + point.y }), { x: 0, y: 0 });
   center.x /= points.length;
   center.y /= points.length;
-  if (!pointInBoundary(center, boundary, 0.004, aspect)) return null;
+  if (!insideBoard(toBoard(center), CENTER_MARGIN_MM)) return null;
 
   const polygon = convexHull(points);
   if (polygon.length < 3) return null;
   const area = polygonArea(polygon);
-  const tableArea = boundary.width * boundary.height;
   if (area < tableArea * 0.0001 || area > tableArea * 0.8) return null;
   return { area, polygon, bounds: polygonBounds(polygon), confidence: prediction.confidence ?? 0.5 };
 }
@@ -150,13 +157,12 @@ function polygonArea(points: Point[]) {
   }, 0)) / 2;
 }
 
-function estimateTableColor(data: Uint8Array, width: number, height: number, boundary: RectBoundary) {
+function estimateTableColor(data: Uint8Array, width: number, height: number, toBoard: PlaneMap) {
   const samples: number[][] = [];
-  const aspect = height / width;
-  const inset = Math.min(boundary.width, boundary.height * aspect) * 0.12;
   for (let y = 0; y < height; y += 6) for (let x = 0; x < width; x += 6) {
-    const point = { x: x / width, y: y / height };
-    if (!pointInBoundary(point, boundary, 0, aspect) || pointInBoundary(point, boundary, inset, aspect)) continue;
+    // Keep samples on the board but outside the board shrunk by COLOR_RING_MM on every side.
+    const board = toBoard({ x: x / width, y: y / height });
+    if (!insideBoard(board) || insideBoard(board, COLOR_RING_MM)) continue;
     const index = (y * width + x) * 4;
     samples.push([data[index], data[index + 1], data[index + 2]]);
   }

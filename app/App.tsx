@@ -1,18 +1,24 @@
 import { StatusBar } from 'expo-status-bar';
 import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
-import * as MediaLibrary from 'expo-media-library';
+// SDK 58 moved saveToLibraryAsync to the legacy entry point. From 'expo-media-library' it throws at runtime.
+import * as MediaLibrary from 'expo-media-library/legacy';
 import { ComponentRef, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, LayoutChangeEvent, Platform, Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
 import ViewShot, { captureRef } from 'react-native-view-shot';
+import { destinationProblem, makeTaskPacket, objectTask, quadProblem } from './src/board';
 import { BoundaryEditor } from './src/components/BoundaryEditor';
 import { ObjectEditor, ObjectEditorHandle } from './src/components/ObjectEditor';
 import { detectObjects } from './src/detection/colorSegmentation';
 import { fitImage } from './src/geometry';
-import { DetectedObject, Photo, RectBoundary, Size } from './src/types';
+import { relayUrl, RobotReply, sendTask } from './src/robotLink';
+import { DetectedObject, Photo, QuadBoundary, Size } from './src/types';
 
 type Step = 'start' | 'boundary' | 'detecting' | 'arrange';
-const INITIAL_BOUNDARY: RectBoundary = { cx: 0.5, cy: 0.5, width: 0.82, height: 0.64, rotation: 0 };
+// Front left, front right, back right, back left (see src/types.ts). The photo is normally taken from the front of the
+// mat, so FL (the board origin and HOME's corner) starts at the lower left.
+const INITIAL_BOUNDARY: QuadBoundary = [{ x: 0.09, y: 0.82 }, { x: 0.91, y: 0.82 }, { x: 0.91, y: 0.18 }, { x: 0.09, y: 0.18 }];
+const SEQUENCE_MAX = 65535;
 
 export default function App() {
   const [step, setStep] = useState<Step>('start');
@@ -23,7 +29,13 @@ export default function App() {
   const exportRef = useRef<ComponentRef<typeof ViewShot>>(null);
   const editorRef = useRef<ObjectEditorHandle>(null);
   const [historyState, setHistoryState] = useState({ canUndo: false, canRedo: false });
+  // The packet sequence number, 1..65535. It moves on after every packet, so each robot reply names one packet.
+  const [sequence, setSequence] = useState(1);
+  const [sending, setSending] = useState(false);
+  // Set synchronously, so a quick second tap cannot start a second send before the button re-renders as disabled.
+  const sendingRef = useRef(false);
   const imageFrame = useMemo(() => photo ? fitImage(photo.width, photo.height, canvas.width, canvas.height) : null, [photo, canvas]);
+  const boundaryIssue = useMemo(() => photo ? quadProblem(boundary, photo.height / photo.width) : null, [boundary, photo]);
 
   const choosePhoto = async (camera: boolean) => {
     const permission = camera ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -42,15 +54,21 @@ export default function App() {
     setStep('boundary');
   };
 
+  const warn = (title: string, message: string) => {
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+    Alert.alert(title, message);
+  };
+
   const runDetection = async () => {
     if (!photo) return;
+    if (boundaryIssue) return warn('Fix the board corners', boundaryIssue);
     setHistoryState({ canUndo: false, canRedo: false });
     setStep('detecting');
     try {
       const result = await detectObjects(photo, boundary);
       if (!result.length) {
         setStep('boundary');
-        Alert.alert('No objects found', 'Adjust the table boundary and try again. Detection works best when objects contrast clearly with the tabletop.');
+        Alert.alert('No objects found', 'Check that the corners sit on the markers and try again. Detection works best when objects contrast clearly with the mat.');
         return;
       }
       setObjects(result);
@@ -60,6 +78,45 @@ export default function App() {
       setStep('boundary');
       Alert.alert('Detection failed', error instanceof Error ? error.message : 'Please try again.');
     }
+  };
+
+  // Sends the object the user moved most recently to the robot as one task packet.
+  const sendMovedObject = async () => {
+    if (sendingRef.current) return;
+    const moved = editorRef.current?.lastMoved() ?? null;
+    if (!moved) return warn('Nothing to send', 'Drag an object to where it should go first. Send uses the object you moved most recently.');
+    if (boundaryIssue) return warn('Fix the board corners', boundaryIssue);
+    if (!moved.valid) return warn('Destination not allowed', 'The object you moved overlaps another object or leaves the board. Drag it to a free spot on the board.');
+    const task = objectTask(boundary, moved.object.polygon, moved.dx, moved.dy);
+    if (!task) return warn('Not on the board', 'The object or its destination could not be placed on the board. Go back to Boundary and check the corners.');
+    const problem = destinationProblem(task);
+    if (problem) return warn('Move the destination', problem);
+    let packet: string;
+    try {
+      packet = makeTaskPacket(sequence, task.x, task.y, task.targetX, task.targetY);
+    } catch (error) {
+      return warn('Cannot build the packet', error instanceof Error ? error.message : String(error));
+    }
+    const sent = sequence;
+    setSequence(sent >= SEQUENCE_MAX ? 1 : sent + 1);
+    const summary = `Object at (${task.x}, ${task.y}) mm, destination (${task.targetX}, ${task.targetY}) mm.`;
+    if (!relayUrl()) {
+      console.info(`DeskDozer task packet: ${packet}`);
+      Alert.alert('No relay set', `${summary}\n\nSet EXPO_PUBLIC_RELAY_URL in .env.local to send from the app. Until then, send this packet from the laptop:\n\n${packet}\n\npython3 tools/send_task.py ${task.x} ${task.y} ${task.targetX} ${task.targetY} --sequence ${sent} --serial /dev/cu.usbmodem…`);
+      return;
+    }
+    sendingRef.current = true;
+    setSending(true);
+    let reply: RobotReply;
+    try {
+      reply = await sendTask(packet);
+    } finally {
+      sendingRef.current = false;
+      setSending(false);
+    }
+    Haptics.notificationAsync(reply.result === 'ACK' ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Error);
+    const [title, message] = describeReply(reply, sent);
+    Alert.alert(title, `${summary}\n\n${message}`);
   };
 
   const exportImage = async () => {
@@ -98,7 +155,7 @@ export default function App() {
       <View style={styles.editorHeader}>
         <Pressable hitSlop={12} onPress={() => setStep(step === 'arrange' ? 'boundary' : 'start')}><Text style={styles.headerAction}>{step === 'arrange' ? 'Boundary' : 'Cancel'}</Text></Pressable>
         <Text style={styles.headerTitle}>{step === 'arrange' ? 'Arrange' : 'Set Table'}</Text>
-        {step === 'boundary' ? <Pressable hitSlop={12} onPress={runDetection}><Text style={styles.headerActionStrong}>Detect</Text></Pressable>
+        {step === 'boundary' ? <Pressable hitSlop={12} disabled={!!boundaryIssue} onPress={runDetection}><Text style={[styles.headerActionStrong, boundaryIssue ? styles.headerActionDisabled : null]}>Detect</Text></Pressable>
           : step === 'arrange' ? <Pressable hitSlop={12} onPress={exportImage}><Text style={styles.headerActionStrong}>Save</Text></Pressable> : <View style={{ width: 44 }} />}
       </View>
       <View style={styles.canvas} onLayout={onCanvasLayout}>
@@ -106,7 +163,7 @@ export default function App() {
           <ViewShot ref={exportRef} style={[styles.exportSurface, imageFrame]} options={{ format: 'png', quality: 1 }}>
             {step === 'boundary' || step === 'detecting' ? <>
               <Image source={{ uri: photo.uri }} style={StyleSheet.absoluteFill} resizeMode="stretch" />
-              <BoundaryEditor boundary={boundary} onChange={setBoundary} width={imageFrame.width} height={imageFrame.height} disabled={step === 'detecting'} />
+              <BoundaryEditor boundary={boundary} onChange={setBoundary} width={imageFrame.width} height={imageFrame.height} disabled={step === 'detecting'} invalid={!!boundaryIssue} />
             </> : <ObjectEditor ref={editorRef} photo={photo} boundary={boundary} objects={objects} width={imageFrame.width} height={imageFrame.height} onHistoryChange={setHistoryState} />}
           </ViewShot>
         )}
@@ -114,16 +171,35 @@ export default function App() {
           <ActivityIndicator color="#0A84FF" /><Text style={styles.detectingTitle}>Finding objects</Text><Text style={styles.detectingCopy}>Analyzing object boundaries…</Text>
         </View></View>}
       </View>
-      {step === 'boundary' && <View style={styles.helpBar}><Text style={styles.helpTitle}>Outline the tabletop</Text><Text style={styles.helpCopy}>Drag the corners to the table edges. Use the round handle to rotate.</Text></View>}
+      {step === 'boundary' && <View style={styles.helpBar}>
+        <Text style={styles.helpTitle}>{boundaryIssue ? 'Fix the corners' : 'Mark the four corners'}</Text>
+        <Text style={[styles.helpCopy, boundaryIssue ? styles.helpWarning : null]}>{boundaryIssue ?? 'Drag FL, FR, BR and BL onto the corner markers of the mat. FL is the front left corner, where HOME is.'}</Text>
+      </View>}
       {step === 'arrange' && <View style={styles.toolBar}>
         <ToolButton label="Undo" glyph="↶" disabled={!historyState.canUndo} onPress={() => editorRef.current?.undo()} />
         <ToolButton label="Redo" glyph="↷" disabled={!historyState.canRedo} onPress={() => editorRef.current?.redo()} />
         <View style={styles.toolDivider} />
         <ToolButton label="Reset" glyph="↺" onPress={() => editorRef.current?.reset()} />
         <ToolButton label="Detect" glyph="◎" onPress={runDetection} />
+        <View style={styles.toolDivider} />
+        <ToolButton label={sending ? 'Sending' : 'Send'} glyph="➤" disabled={sending} onPress={sendMovedObject} />
       </View>}
     </View>
   );
+}
+
+// The alert title and text for the robot's answer to one packet.
+function describeReply(reply: RobotReply, sequence: number): [string, string] {
+  switch (reply.result) {
+    case 'ACK':
+      return ['Task stored', `The robot answered ACK,${reply.sequence ?? sequence}.`];
+    case 'NAK':
+      return ['Robot rejected the task', 'The robot answered NAK and kept its previous task. Press Send to try again.'];
+    case 'TIMEOUT':
+      return ['No answer', `${reply.detail ?? 'The robot did not answer in time.'} Check the USB cable and the relay window, then press Send again.`];
+    default:
+      return ['Could not send', `${reply.detail ?? 'The relay could not be reached.'} Check that relay.py is running and that the phone is on the same network as the laptop.`];
+  }
 }
 
 function PrimaryButton({ label, onPress }: { label: string; onPress: () => void }) {
@@ -159,11 +235,13 @@ const styles = StyleSheet.create({
   headerTitle: { color: '#F5F5F7', fontSize: 17, fontWeight: '600' },
   headerAction: { color: '#AEB0B6', fontSize: 17 },
   headerActionStrong: { color: '#5CADFF', fontSize: 17, fontWeight: '600' },
+  headerActionDisabled: { color: '#56575C' },
   canvas: { flex: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   exportSurface: { position: 'absolute', overflow: 'hidden', backgroundColor: '#202124' },
   helpBar: { paddingHorizontal: 24, paddingTop: 17, paddingBottom: Platform.OS === 'ios' ? 32 : 20, backgroundColor: '#121316', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#2A2B2E' },
   helpTitle: { color: '#F4F4F6', fontSize: 15, fontWeight: '600', textAlign: 'center' },
   helpCopy: { color: '#92949A', fontSize: 13, lineHeight: 18, textAlign: 'center', marginTop: 4 },
+  helpWarning: { color: '#FF9F0A' },
   detectingOverlay: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.35)' },
   detectingCard: { width: 190, paddingVertical: 22, paddingHorizontal: 20, borderRadius: 16, backgroundColor: 'rgba(27,28,31,0.96)', alignItems: 'center' },
   detectingTitle: { marginTop: 12, color: '#FFFFFF', fontSize: 15, fontWeight: '600' },

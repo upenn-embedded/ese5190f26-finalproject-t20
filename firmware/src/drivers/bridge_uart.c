@@ -100,6 +100,7 @@ bridge_uart_write(const char *data, uint8_t length) {
         tx_data[head] = (uint8_t) data[i];
         head = (uint8_t) ((head + 1u) & (TX_SIZE - 1u));
     }
+    __asm__ __volatile__("" ::: "memory"); /* tx_data is not volatile: keep its writes before the publish */
     tx_head = head;
 #ifndef SIM_BUILD
     uint8_t sreg = SREG;

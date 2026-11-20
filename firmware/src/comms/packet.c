@@ -44,7 +44,7 @@ read_decimal(const char **cursor, uint16_t limit, uint16_t *value, char delimite
         if (++digits > 5u) {
             return false;
         }
-        n = n * 10ul + (uint32_t) (*s++ - '0');
+        n = n * 10u + (uint32_t) (*s++ - '0');
         if (n > limit) {
             return false;
         }

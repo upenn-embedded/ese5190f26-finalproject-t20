@@ -142,4 +142,145 @@
 #define IMU_CAL_SPREAD_RAW  200 /* 1.75 deg/s peak to peak allowed during calibration */
 #define IMU_STALE_MS        100ul
 
+/* ---- Odometry (Sprint 2) ----------------------------------------------------- */
+
+/*
+ * Distance between the contact points of the two wheels. The odometry turns
+ * the difference of the wheel distances into a heading change with it.
+ * MEASURE: with ODOM_GYRO_WEIGHT_Q8 at 0, turn in place by ten full turns
+ * ("u 3600") and scale this by the reported turn divided by the true one.
+ */
+#define TRACK_WIDTH_UM 140000l
+
+/*
+ * +1 or -1, so that turning the robot counterclockwise (seen from above)
+ * makes the gyro rate positive. MEASURE: turn the robot by hand with "y 1"
+ * running and look at the sign of the yaw rate.
+ */
+#define GYRO_SIGN (+1)
+
+/*
+ * How much of each heading change comes from the gyro, Q8. 256 is the gyro
+ * alone, which keeps wheel slip during a push out of the heading. 0 is the
+ * encoders alone. Without a calibrated gyro the encoders are always used.
+ */
+#define ODOM_GYRO_WEIGHT_Q8 256
+
+/* ---- Robot and object geometry for planning (README 5.1) ------------------------ */
+
+/*
+ * All measured from the midpoint between the wheels, the point the robot
+ * turns about and the point the odometry tracks.
+ * MEASURE every value on the assembled robot and the reference block.
+ */
+#define ROBOT_RADIUS_MM  145 /* to the farthest point of the body or the blade corners */
+#define BLADE_OFFSET_MM  120 /* to the front face of the blade */
+#define OBJECT_HALF_MM   25  /* reference block, center to the face the blade touches */
+#define OBJECT_RADIUS_MM 30  /* reference block, center to its farthest corner */
+#define CLEARANCE_MM     15  /* extra room for odometry and photo errors */
+
+/* The planners keep the robot center this far from every board edge and from every object center. */
+#define EDGE_CLEARANCE_MM  (ROBOT_RADIUS_MM + CLEARANCE_MM)
+#define OBSTACLE_RADIUS_MM (ROBOT_RADIUS_MM + OBJECT_RADIUS_MM + CLEARANCE_MM)
+
+/* HOME (README 5.1): the robot center near the front left corner, facing along +y. MEASURE: the mark on the mat. */
+#define HOME_X_MM        175
+#define HOME_Y_MM        175
+#define HOME_HEADING_DEG 90
+
+/* ---- Path planning (SRS-05) ------------------------------------------------------ */
+
+#define GRID_CELL_MM         50
+#define PLAN_STEP_EXPANSIONS 4u    /* grid cells A* expands per pass of the main loop */
+#define PLAN_TIMEOUT_MS      2000u /* SRS-05: every planning request is answered within 2 s */
+
+/* ---- Following a route ------------------------------------------------------------ */
+
+#define FOLLOW_TURN_RATE_DEG_S   60  /* fastest turn in place */
+#define FOLLOW_TURN_ACCEL_DEG_S2 180 /* how quickly a turn speeds up and slows down */
+#define FOLLOW_ACCEL_MM_S2       300 /* the same for driving straight, like the "r" run */
+#define FOLLOW_MIN_SPEED_MM_S    20  /* slowest wheel speed that still moves reliably */
+#define FOLLOW_TURN_TOL_MDEG     1000 /* a turn is finished within 1 degree */
+#define FOLLOW_POS_TOL_MM        5    /* a point is reached within 5 mm */
+#define FOLLOW_REALIGN_DEG       25   /* heading error that stops a straight leg for a turn in place */
+#define FOLLOW_LOOKAHEAD_MM      80   /* how far ahead on the line the steering aims */
+
+/* ---- Pushing (README planner states) ---------------------------------------------- */
+
+#define APPROACH_GAP_MM 60                                  /* blade to block when the robot is lined up */
+#define CONTACT_DIST_MM (BLADE_OFFSET_MM + OBJECT_HALF_MM)  /* block center to robot center while pushing */
+#define STAGING_DIST_MM (CONTACT_DIST_MM + APPROACH_GAP_MM) /* block center to robot center at the staging pose */
+
+#define PUSH_MIN_MM           10   /* a block closer than this to its target is not pushed along that axis */
+#define TARGET_TOL_MM         50   /* README 5.1: the target region */
+#define REPOSITION_COST_MM    400  /* what a second push segment adds to a candidate's cost */
+#define BLOCK_EDGE_MARGIN_MM  (OBJECT_RADIUS_MM + 10) /* a pushed block's center to any board edge */
+#define BLOCK_GAP_MM          10   /* between a pushed block and any other object */
+#define APPROACH_OVERSHOOT_MM 40   /* travel past the expected contact point before giving up */
+#define PUSH_LOST_MS          300u /* contact lost for this long during a push stops it */
+#define RETREAT_MM            120  /* back off along the push line after a push */
+#define BLOCKED_BACKOFF_MM    30   /* README planner states: back off after an overload or stall */
+
+#if STAGING_DIST_MM < OBSTACLE_RADIUS_MM
+#error "The staging pose must lie outside the block's keep-out circle"
+#endif
+#if CONTACT_DIST_MM + RETREAT_MM < OBSTACLE_RADIUS_MM
+#error "After the retreat the robot must be outside the block's keep-out circle"
+#endif
+
+/* ---- Tracking mode of the drive (follower and mission) ------------------------------ */
+
+#define DRIVE_TRACK_WATCHDOG_TICKS 3u /* no new setpoint for this many ticks brakes the motors */
+#define DRIVE_TRACK_SLEW_X10       60 /* largest speed-up per tick in 0.1 mm/s (600 mm/s^2); slowing down is never limited */
+
+/* ---- Blade force sensor (FSR) ------------------------------------------------------ */
+
+/*
+ * 1 reads the FSR through OP1 as a unity-gain buffer (PD4 in, PD5 out), 0
+ * reads the divider on PD4 directly. The pinout guide shows both.
+ */
+#define FSR_USE_BUFFER 1
+
+/*
+ * The divider voltage rises with force. ADC counts at known loads on the
+ * center of the blade, in mN. The values assume a 10 k resistor to GND and
+ * the datasheet curve of the round FSR.
+ * MEASURE (HRS-05): five readings at each load with calibrated weights.
+ */
+#define FSR_CAL_POINTS 5u
+#define FSR_CAL_RAW    {0u, 1024u, 2048u, 2730u, 3413u}
+#define FSR_CAL_MN     {0, 500, 1000, 2000, 5000}
+
+/* README 5.1: contact at 0.5 N, overload at 2.0 N. Raw counts, each with a lower level to release. */
+#define BLADE_CONTACT_RAW       1024u
+#define BLADE_CONTACT_OFF_RAW   820u
+#define BLADE_OVERLOAD_RAW      2730u
+#define BLADE_OVERLOAD_OFF_RAW  2500u
+#define BLADE_CONTACT_TICKS     2u /* ticks in a row above the level before contact is flagged (SRS-06: 100 ms) */
+#define BLADE_RELEASE_TICKS     5u
+#define BLADE_OVERLOAD_TICKS    3u /* SRS-11: 600 ms from 2.0 N to stopped */
+
+/* ---- Forward IR range sensor (Sharp GP2Y0A41SK0F) ----------------------------------- */
+
+/*
+ * The sensor runs from 5 V and reaches the ADC through a 10 k / 10 k
+ * divider. ADC counts at known distances from the sensor face to the
+ * reference block, from near to far. Past the last point nothing is in range.
+ * MEASURE (HRS-06): the block centered ahead at each distance.
+ */
+#define IR_CAL_POINTS 6u
+#define IR_CAL_RAW    {1706u, 1272u, 807u, 558u, 434u, 279u}
+#define IR_CAL_MM     {40, 60, 100, 150, 200, 300}
+#define IR_TO_BLADE_MM 60 /* sensor face to the blade face along the heading. MEASURE */
+
+/* ---- 5 V rail monitor ------------------------------------------------------------ */
+
+#define RAIL_DIVIDER_X100 200 /* 10 k / 10 k: the rail is twice the ADC voltage */
+
+/* ---- Mission ----------------------------------------------------------------------- */
+
+#define MISSION_REQUIRE_GYRO   1  /* refuse to start a run before the gyro bias is calibrated */
+#define MISSION_MAX_OBSTACLES  3u /* other objects ("f") the planner steers around */
+#define MISSION_MAX_SEGMENTS   2u /* push segments per object */
+
 #endif

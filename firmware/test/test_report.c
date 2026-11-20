@@ -347,6 +347,68 @@ event(drive_event_type_t type, int32_t a, int32_t b, int32_t c) {
     return report_event(&line, &ev);
 }
 
+/* The sensor, IMU, object and counter lines. Each field has its own value so a swapped or missing field shows. */
+static void
+test_sensor_and_link_lines(void) {
+    adc_snapshot_t adc = {
+        .raw = {101, 202, 303, 404, 505},
+        .frames = 60000,
+        .trip = {3000, 3100, 3200, 3300},
+        .clear = {2800, 2700, 2600, 2500},
+        .valid_mask = 0x0f,
+        .unsafe_mask = 0x05,
+        .latched_mask = 0x84,
+        .age_ms = 2,
+    };
+
+    /* A,<five raw readings>,<valid>,<unsafe>,<latched>,<age ms>,<scans>,<locked> */
+    begin();
+    report_adc(&line, &adc, true);
+    CHECK(line_is("A,101,202,303,404,505,15,5,132,2,60000,1"));
+    begin();
+    report_adc(&line, &adc, false);
+    CHECK(line_is("A,101,202,303,404,505,15,5,132,2,60000,0"));
+
+    /* K,<sensor>,<trip>,<clear> for each of the four cliff sensors. */
+    static const char *const thresholds[4] = {"K,0,3000,2800", "K,1,3100,2700", "K,2,3200,2600", "K,3,3300,2500"};
+    for (uint8_t sensor = 0; sensor < 4u; sensor++) {
+        begin();
+        report_cliff_threshold(&line, &adc, sensor);
+        CHECK(line_is(thresholds[sensor]));
+    }
+
+    /* I,<ms>,<state>,<raw z>,<bias z>,<yaw mdps>,<sample ms>,<samples>,<calibration samples>,<errors> */
+    imu_status_t imu = {
+        .state = IMU_READY,
+        .raw_z = -84,
+        .bias_z = 80,
+        .yaw_mdps = -1435,
+        .sample_ms = 123456,
+        .samples = 777,
+        .calibration_samples = 208,
+        .errors = 3,
+    };
+    begin();
+    report_imu(&line, 4000000000u, &imu);
+    CHECK(line_is("I,4000000000,2,-84,80,-1435,123456,777,208,3"));
+    imu.state = IMU_FAULT;
+    imu.yaw_mdps = 287411;
+    begin();
+    report_imu(&line, 0, &imu);
+    CHECK(line_is("I,0,3,-84,80,287411,123456,777,208,3"));
+
+    /* O,<sequence>,<x mm>,<y mm>,<target x mm>,<target y mm> */
+    packet_task_t task = {.sequence = 65535, .x_mm = 1016, .y_mm = 762, .target_x_mm = 1, .target_y_mm = 2};
+    begin();
+    report_object(&line, &task);
+    CHECK(line_is("O,65535,1016,762,1,2"));
+
+    /* U,<debug rx lost>,<debug tx dropped>,<bridge rx errors>,<bridge tx dropped> */
+    begin();
+    report_uart_counters(&line, 1, 22, 333, 4444);
+    CHECK(line_is("U,1,22,333,4444"));
+}
+
 static void
 test_events_with_a_line(void) {
     /* Step done: a is the commanded speed in 0.1 mm/s. b and c are not part of the event. */
@@ -625,6 +687,7 @@ main(void) {
     test_timing();
     test_encoders();
     test_gains();
+    test_sensor_and_link_lines();
     test_events_with_a_line();
     test_events_without_a_line();
     test_fit();

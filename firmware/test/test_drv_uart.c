@@ -97,7 +97,18 @@ static const dut_t dbg = {
 
 /* 128 byte rings both ways, one slot of each stays empty. */
 static const dut_t bridge = {
-    "the Wi-Fi bridge UART (bridge_uart.c)", &USART1, bridge_fresh, USART1_DRE_vect, USART1_RXC_vect, bridge_uart_write, NULL, bridge_uart_read, bridge_uart_tx_dropped, bridge_uart_rx_errors, 127u, 127u,
+    "the Wi-Fi bridge UART (bridge_uart.c)",
+    &USART1,
+    bridge_fresh,
+    USART1_DRE_vect,
+    USART1_RXC_vect,
+    bridge_uart_write,
+    NULL,
+    bridge_uart_read,
+    bridge_uart_tx_dropped,
+    bridge_uart_rx_errors,
+    127u,
+    127u,
 };
 
 /* ---- Helpers ------------------------------------------------------------------- */

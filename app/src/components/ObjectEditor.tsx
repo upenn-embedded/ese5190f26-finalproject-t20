@@ -3,21 +3,29 @@ import * as Haptics from 'expo-haptics';
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, PanResponder, StyleSheet, View } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, Image as SvgImage, Line, Polygon } from 'react-native-svg';
-import { boundaryCorners, pointInBoundary, polygonsOverlap } from '../geometry';
-import { DetectedObject, ObjectPosition, Photo, Point, RectBoundary } from '../types';
+import { boardGridLines, imageToBoardMap, insideBoard, polygonCentroid } from '../board';
+import { polygonsOverlap } from '../geometry';
+import { DetectedObject, ObjectPosition, Photo, Point, QuadBoundary } from '../types';
 
-export type ObjectEditorHandle = { undo: () => void; redo: () => void; reset: () => void; canUndo: boolean; canRedo: boolean };
-type Props = { photo: Photo; boundary: RectBoundary; objects: DetectedObject[]; width: number; height: number; onHistoryChange?: (state: { canUndo: boolean; canRedo: boolean }) => void };
+/** The object the user moved most recently, its current offset (normalized photo units) and whether that spot is allowed. */
+export type MovedObject = { object: DetectedObject; dx: number; dy: number; valid: boolean };
+export type ObjectEditorHandle = { undo: () => void; redo: () => void; reset: () => void; lastMoved: () => MovedObject | null; canUndo: boolean; canRedo: boolean };
+type Props = { photo: Photo; boundary: QuadBoundary; objects: DetectedObject[]; width: number; height: number; onHistoryChange?: (state: { canUndo: boolean; canRedo: boolean }) => void };
+// One undo step: every object's offset, and the object that step moved (null for the start and after a reset).
+type Snapshot = { positions: ObjectPosition[]; lastMovedId: string | null };
 const AnimatedLine = Animated.createAnimatedComponent(Line);
 
 export const ObjectEditor = forwardRef<ObjectEditorHandle, Props>(function ObjectEditor({ photo, boundary, objects, width, height, onHistoryChange }, ref) {
   const initial = useMemo(() => objects.map((o) => ({ id: o.id, dx: 0, dy: 0 })), [objects]);
   const [positions, setPositions] = useState<ObjectPosition[]>(initial);
+  const [lastMovedId, setLastMovedId] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ id: string; dx: number; dy: number; valid: boolean } | null>(null);
-  const history = useRef<ObjectPosition[][]>([initial]);
+  const history = useRef<Snapshot[]>([{ positions: initial, lastMovedId: null }]);
   const historyIndex = useRef(0);
-  const boundaryPoints = pointsString(boundaryCorners(boundary, height / width), width, height);
-  const gridLines = boundaryGridLines(boundary, height / width);
+  const toBoard = useMemo(() => imageToBoardMap(boundary), [boundary]);
+  // The board grid every 1/10 of each side, drawn through the homography so the lines follow the perspective.
+  const gridLines = useMemo(() => boardGridLines(boundary, 10), [boundary]);
+  const boundaryPoints = pointsString(boundary, width, height);
   const dashOffset = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -33,13 +41,14 @@ export const ObjectEditor = forwardRef<ObjectEditorHandle, Props>(function Objec
   }, [dashOffset]);
 
   const notify = () => onHistoryChange?.({ canUndo: historyIndex.current > 0, canRedo: historyIndex.current < history.current.length - 1 });
-  const applyHistory = (index: number) => { historyIndex.current = index; setPositions(history.current[index].map((p) => ({ ...p }))); setTimeout(notify, 0); };
-  const reset = () => { const next = initial.map((p) => ({ ...p })); commit(next); };
-  const commit = (next: ObjectPosition[]) => {
-    history.current = history.current.slice(0, historyIndex.current + 1).concat([next.map((p) => ({ ...p }))]);
-    historyIndex.current += 1; setPositions(next); setTimeout(notify, 0);
+  const show = (snapshot: Snapshot) => { setPositions(snapshot.positions.map((p) => ({ ...p }))); setLastMovedId(snapshot.lastMovedId); };
+  const applyHistory = (index: number) => { historyIndex.current = index; show(history.current[index]); setTimeout(notify, 0); };
+  const reset = () => commit(initial, null);
+  const commit = (next: ObjectPosition[], movedId: string | null) => {
+    const snapshot = { positions: next.map((p) => ({ ...p })), lastMovedId: movedId };
+    history.current = history.current.slice(0, historyIndex.current + 1).concat([snapshot]);
+    historyIndex.current += 1; show(snapshot); setTimeout(notify, 0);
   };
-  useImperativeHandle(ref, () => ({ undo: () => historyIndex.current > 0 && applyHistory(historyIndex.current - 1), redo: () => historyIndex.current < history.current.length - 1 && applyHistory(historyIndex.current + 1), reset, canUndo: historyIndex.current > 0, canRedo: historyIndex.current < history.current.length - 1 }));
 
   const getSavedPosition = (id: string) => positions.find((p) => p.id === id) ?? { id, dx: 0, dy: 0 };
   const getPosition = (id: string) => {
@@ -50,31 +59,41 @@ export const ObjectEditor = forwardRef<ObjectEditorHandle, Props>(function Objec
   const isValid = (id: string, dx: number, dy: number) => {
     const object = objects.find((o) => o.id === id)!;
     const polygon = movedPolygon(object, dx, dy);
-    if (polygon.some((p) => !pointInBoundary(p, boundary, 0.002, height / width))) return false;
+    // Every point of the outline has to land on the board. Touching the edge is allowed.
+    if (!toBoard || polygon.some((p) => !insideBoard(toBoard(p)))) return false;
     return objects.every((other) => {
       if (other.id === id) return true;
       const otherPosition = getPosition(other.id);
       return !polygonsOverlap(polygon, movedPolygon(other, otherPosition.dx, otherPosition.dy));
     });
   };
+  const lastMoved = (): MovedObject | null => {
+    const object = objects.find((o) => o.id === lastMovedId);
+    if (!object) return null;
+    const { dx, dy } = getSavedPosition(object.id);
+    return { object, dx, dy, valid: isValid(object.id, dx, dy) };
+  };
   const finishDrag = (id: string, dx: number, dy: number, valid: boolean) => {
     setPreview(null);
+    // A tap leaves the object where it was. That is not a move, so it must not become the object Send uses.
+    const saved = getSavedPosition(id);
+    if (dx === saved.dx && dy === saved.dy) return;
     const next = positions.map((p) => p.id === id ? { ...p, dx, dy } : p);
-    commit(next);
+    commit(next, id);
     if (valid) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     else Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
   };
+  useImperativeHandle(ref, () => ({ undo: () => historyIndex.current > 0 && applyHistory(historyIndex.current - 1), redo: () => historyIndex.current < history.current.length - 1 && applyHistory(historyIndex.current + 1), reset, lastMoved, canUndo: historyIndex.current > 0, canRedo: historyIndex.current < history.current.length - 1 }));
 
   return <View style={StyleSheet.absoluteFill}>
     <Svg pointerEvents="none" width={width} height={height} style={StyleSheet.absoluteFill}>
       <SvgImage href={{ uri: photo.uri }} x={0} y={0} width={width} height={height} preserveAspectRatio="none" />
       {objects.map((object) => <Polygon key={`fill-${object.id}`} points={pointsString(object.polygon, width, height)} fill={object.fillColor} />)}
       <Defs>
-        <ClipPath id="table-boundary-clip"><Polygon points={boundaryPoints} /></ClipPath>
         {objects.map((object) => { const p = getPosition(object.id); return <ClipPath id={`clip-${object.id}`} key={object.id}><Polygon points={pointsString(movedPolygon(object, p.dx, p.dy), width, height)} /></ClipPath>; })}
       </Defs>
       {objects.map((object) => { const p = getPosition(object.id); return <SvgImage key={`image-${object.id}`} href={{ uri: photo.uri }} x={p.dx * width} y={p.dy * height} width={width} height={height} preserveAspectRatio="none" clipPath={`url(#clip-${object.id})`} />; })}
-      {gridLines.map((line, index) => <Line key={`grid-${index}`} x1={line.start.x * width} y1={line.start.y * height} x2={line.end.x * width} y2={line.end.y * height} stroke="rgba(255,255,255,0.42)" strokeWidth={1} clipPath="url(#table-boundary-clip)" />)}
+      {gridLines.map((line, index) => <Line key={`grid-${index}`} x1={line.start.x * width} y1={line.start.y * height} x2={line.end.x * width} y2={line.end.y * height} stroke="rgba(255,255,255,0.42)" strokeWidth={1} />)}
       {objects.map((object) => {
         const position = getPosition(object.id);
         if (Math.abs(position.dx) + Math.abs(position.dy) < 0.0005) return null;
@@ -123,35 +142,3 @@ function DragTarget({ object, position, width, height, onStart, onMove, onEnd }:
 
 function pointsString(points: Point[], width: number, height: number) { return points.map((p) => `${p.x * width},${p.y * height}`).join(' '); }
 function polygonBounds(points: Point[]) { return points.reduce((b, p) => ({ minX: Math.min(b.minX, p.x), minY: Math.min(b.minY, p.y), maxX: Math.max(b.maxX, p.x), maxY: Math.max(b.maxY, p.y) }), { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity }); }
-
-function boundaryGridLines(boundary: RectBoundary, aspect: number) {
-  const lines: { start: Point; end: Point }[] = [];
-  const transform = (x: number, y: number): Point => {
-    const c = Math.cos(boundary.rotation), s = Math.sin(boundary.rotation);
-    return { x: boundary.cx + x * c - y * s, y: boundary.cy + (x * s + y * c) / aspect };
-  };
-  const halfWidth = boundary.width / 2;
-  const halfHeight = boundary.height * aspect / 2;
-  for (let index = 1; index < 10; index++) {
-    const x = -halfWidth + boundary.width * index / 10;
-    const y = -halfHeight + boundary.height * aspect * index / 10;
-    lines.push({ start: transform(x, -halfHeight), end: transform(x, halfHeight) });
-    lines.push({ start: transform(-halfWidth, y), end: transform(halfWidth, y) });
-  }
-  return lines;
-}
-
-function polygonCentroid(points: Point[]): Point {
-  let crossSum = 0, xSum = 0, ySum = 0;
-  for (let index = 0; index < points.length; index++) {
-    const point = points[index], next = points[(index + 1) % points.length];
-    const cross = point.x * next.y - next.x * point.y;
-    crossSum += cross;
-    xSum += (point.x + next.x) * cross;
-    ySum += (point.y + next.y) * cross;
-  }
-  if (Math.abs(crossSum) < Number.EPSILON) {
-    return points.reduce((sum, point) => ({ x: sum.x + point.x / points.length, y: sum.y + point.y / points.length }), { x: 0, y: 0 });
-  }
-  return { x: xSum / (3 * crossSum), y: ySum / (3 * crossSum) };
-}

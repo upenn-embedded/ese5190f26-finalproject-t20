@@ -277,11 +277,31 @@ We plan to use the November 18 work session to integrate these pieces. Assembly,
 
 ## Sprint Review #2
 
+**November 20, 2026**
+
 ### Last week's progress
+
+Most of this sprint went into the software for a single block push while we wait for the motors, the IR sensor and the chassis parts. We also fixed the test setup issue from Sprint 1. Minwoo restored the missing command test file, so the full test command works again. We added more host tests for the main loop, packet edge cases, the sensor code and the plotting tool. There is a coverage report for them now. The drive, loop timing and status reporting code got cleaned up as well. A separate test build stops the main loop on purpose, so we can check that the cliff brake still works when the loop is stuck. We drew up pinout and wiring diagrams for the Nano headers, both power setups, each breakout and the four cliff sensors.
+
+The chassis parts are designed and went out for 3D printing this week. They should be done over the weekend. The motors and the Sharp IR sensor did not arrive on time, so we had to reorder them. The new ones also arrive this weekend. In the meantime we wired the four cliff sensors, the gyro and the FSR to the Nano on the bench. The wireless link between the ESP32 and the Nano is working now too, so task packets can reach the robot without the USB cable. With nothing under them the cliff sensors read as an edge and the motors stay locked, which is what we want on the bench. To check the FSR wiring we made a small browser page that shows the force reading live from the Nano. It will also walk us through setting its contact and overload levels with known weights.
+
+On the firmware side, Minwoo wrote the odometry, which combines the encoders with the gyro heading. The A* planner finds a route on the occupancy grid to the staging pose behind a block. A waypoint follower then drives that route. For now these run in our laptop test harness against a model of the robot. The two segment push planner runs there too. On the app side, Kushal finished the board coordinate conversion using the four corner markers. The app now connects to the packet sender through a small relay on the laptop, so a layout made in the app can go to the robot over USB serial.
 
 ### Current state of project
 
+The robot is not assembled yet, so the single block approach, push and retreat has not run on the mat. We are waiting on the motors, the IR sensor and the printed chassis parts, which should all be here this weekend. The planner, the follower and the push planner all run in the laptop harness, but they are not connected into one push sequence in the firmware yet. The weekend is about doing that and putting the robot together. The app still sends its tasks over USB serial for now, until we point it at the wireless link.
+
+The sensors get mounted and calibrated once the chassis is printed, since the cliff sensors have to be set at their mounted height. The motor checks, the encoders and the speed loop tuning wait for the motors. Odometry, turning accuracy and keeping the push straight will all need tuning once the robot drives on the mat. The display and the buzzer have not been added yet. The app does not show the robot's status either.
+
+The formal validation trials from the proposal have not been run, so there are no numbers to report yet.
+
 ### Next week's plan
+
+Over the weekend we will assemble the robot as soon as the motors and the printed parts arrive, then run the single block approach, push and retreat on the mat. The next milestone after that is the MVP demo, where one object assigned from a phone photo goes through upload, planning, navigation and the push to its target. It also includes a separate cliff stop demo and a basic position error log with video. Minwoo will check the motors and encoders, tune the speed loop and connect that full flow. The push planner and the reposition step will then move from the harness onto the robot. After that, Minwoo will add the return to HOME and start the drive and turn accuracy trials.
+
+Aliya will wire the Sharp IR sensor when it arrives, then mount all the sensors on the chassis and calibrate them. Aliya will also set the FSR contact and overload levels with known weights and measure the cliff braking and contact detection delays on the oscilloscope. The edge stop and blocked object demos come after that. Kushal will put the chassis together when the printed parts arrive and switch the app over to the wireless link, so it no longer needs the USB cable. Showing the robot's state in the app, adding the display, tidying the wiring and filming the runs are on Kushal's list too.
+
+Once those pieces are in, we plan to rehearse the MVP demo together. Then we will move on to multiple blocks and the validation trials for the final demo.
 
 ## MVP Demo
 

@@ -22,3 +22,6 @@ __pycache__/
 
 #User Specific Files
 *.atsuo
+
+# macOS Finder folder view settings, not part of the project
+.DS_Store

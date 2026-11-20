@@ -16,7 +16,9 @@
  *   PE3  control-task timing pin, toggles at every 10 ms task start (SRS-01)
  *   PC4  USART1 TX -> ESP32-C3 RX    PC5 USART1 RX <- ESP32-C3 TX
  *   PA2  TWI0 SDA                   PA3 TWI0 SCL (external pull-ups)
- *   PD0..PD3 four QRE1113 analog outputs; PD4 raw FSR divider
+ *   PD0..PD3 four QRE1113 analog outputs; PD4 raw FSR divider and OP1 IN+
+ *   PD5  OP1 OUT, the buffered FSR  PD6 Sharp IR range sensor (divider)
+ *   PD7  5 V rail monitor (divider)
  *   PF2  left encoder, one channel     PF3  left encoder, the other channel
  *   PF4  right encoder, one channel    PF5  right encoder, the other channel
  *
@@ -87,5 +89,25 @@
 
 #define TIMING_PORT PORTE
 #define TIMING_bm   PIN3_bm
+
+/*
+ * In the CONTACT_PROBE build (make flash-contact-probe) the same pin copies
+ * the blade contact flag instead, for the SRS-06 oscilloscope test. Every
+ * other header pin is already taken in the pinout guide.
+ */
+#define PROBE_PORT TIMING_PORT
+#define PROBE_bm   TIMING_bm
+
+/* ---- Analog inputs on PORTD (ADC0, see adc.c) ------------------------------------ */
+
+/*
+ * AINn is PDn for n = 0..7, so the scan in adc.c steps through MUXPOS 0..7.
+ *   PD0..PD3  the four cliff sensors
+ *   PD4       the raw FSR divider, which is also OP1's positive input
+ *   PD5       OP1's output: the FSR through a unity-gain buffer (FSR_USE_BUFFER)
+ *   PD6       the Sharp IR range sensor through a 10 k / 10 k divider
+ *   PD7       the 5 V rail through a 10 k / 10 k divider
+ */
+#define ANALOG_PORT PORTD
 
 #endif

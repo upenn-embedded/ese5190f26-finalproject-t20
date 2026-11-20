@@ -112,6 +112,7 @@ uart_write(const char *data, uint8_t len) {
         tx_buf[head] = (uint8_t) data[i];
         head = (uint8_t) (head + 1u);
     }
+    __asm__ __volatile__("" ::: "memory"); /* tx_buf is not volatile: keep its writes before the publish */
     tx_head = head; /* publish only after the bytes are in place */
     tx_kick();
     return true;
@@ -125,6 +126,7 @@ uart_write_blocking(const char *s) {
         }
         uint8_t head = tx_head;
         tx_buf[head] = (uint8_t) *s++;
+        __asm__ __volatile__("" ::: "memory");
         tx_head = (uint8_t) (head + 1u);
         tx_kick();
     }

@@ -250,10 +250,16 @@ test_step_sequence(void) {
         sim_tick();
         if (st->set_l_x10 == 1000 && st->set_r_x10 == 1000) {
             at_speed++;
-        } else if (at_speed == 0) {
-            rest++;
         } else {
-            after++;
+            /* Before and after the step the log shows a braked robot: zero setpoint and zero duty. */
+            CHECK(st->set_l_x10 == 0 && st->set_r_x10 == 0);
+            CHECK(st->duty_l == 0 && st->duty_r == 0);
+            CHECK(wl.duty == 0 && wr.duty == 0);
+            if (at_speed == 0) {
+                rest++;
+            } else {
+                after++;
+            }
         }
         if (drive_poll_event(&ev)) {
             CHECK_EQ(ev.type, DRIVE_EV_STEP_DONE);
@@ -269,6 +275,35 @@ test_step_sequence(void) {
     CHECK_EQ(at_speed, 100);
     CHECK_EQ(after, (int) STEP_POST_TICKS);
     CHECK(!st->logging);
+
+    /*
+     * A step test asked for while the robot is still driving. The test is
+     * "from rest", so its first phase has to brake the motors and hold them
+     * braked, not leave the old duty running for those 200 ms.
+     */
+    sim_reset(1.4, 0.05, 120, 1.0);
+    CHECK(drive_cmd_speed(100, 100, 5000));
+    for (int t = 0; t < 100; t++) {
+        sim_tick();
+    }
+    CHECK(wl.duty > 0);
+    CHECK(drive_cmd_step(60, 500));
+    for (unsigned t = 0; t < STEP_PRE_TICKS; t++) {
+        sim_tick();
+        CHECK(wl.duty == 0 && wr.duty == 0);
+        CHECK(st->duty_l == 0 && st->set_l_x10 == 0);
+    }
+
+    /* A duty command over a running speed command shows no leftover setpoints in the status either. */
+    sim_reset(1.4, 0.05, 120, 1.0);
+    CHECK(drive_cmd_speed(100, 100, 5000));
+    for (int t = 0; t < 50; t++) {
+        sim_tick();
+    }
+    CHECK(drive_cmd_duty(300, 300, 500));
+    sim_tick();
+    CHECK(st->set_l_x10 == 0 && st->set_r_x10 == 0);
+    CHECK_EQ(st->duty_l, 360);
 }
 
 static void
@@ -316,7 +351,7 @@ test_stall(void) {
     CHECK(drive_cmd_speed(60, 60, 5000));
     int ticks = run_until(DRIVE_EV_STALL, &ev, 200);
     /* 400 ms of the stall definition, checked on the 100 ms average. */
-    CHECK(ticks >= (int) STALL_TICKS && ticks <= (int) STALL_TICKS + 2);
+    CHECK_EQ(ticks, (int) STALL_TICKS); /* the wheel is slow from the first tick, so exactly 400 ms */
     CHECK_EQ(ev.a, 1);
     CHECK_EQ(drive_status()->mode, DRIVE_IDLE);
     CHECK_EQ(wl.duty, 0);
@@ -375,7 +410,12 @@ test_open_loop(void) {
     sim_tick();
     CHECK_EQ(wl.duty, 600);
     CHECK_EQ(wr.duty, -600);
+    /* The status that goes into the telemetry line: no setpoints in this mode, the duties as commanded, not logged by itself. */
     CHECK_EQ(drive_status()->set_l_x10, 0);
+    CHECK_EQ(drive_status()->set_r_x10, 0);
+    CHECK_EQ(drive_status()->duty_l, 600);
+    CHECK_EQ(drive_status()->duty_r, -600);
+    CHECK(!drive_status()->logging);
     CHECK(run_until(DRIVE_EV_TIMEOUT, &ev, 200) == 100);
     CHECK_EQ(wl.duty, 0);
     CHECK_EQ(wr.duty, 0);
@@ -456,6 +496,354 @@ test_command_duration(void) {
 }
 
 /*
+ * A pivot: one wheel drives while the other is told to stand still. The
+ * resting wheel is held with zero duty, and standing still is not a stall.
+ */
+static void
+test_one_wheel_at_rest(void) {
+    drive_event_t ev;
+
+    sim_reset(1.4, 0.05, 120, 1.0);
+    CHECK(drive_cmd_speed(60, 0, 2000));
+    for (int t = 0; t < 150; t++) {
+        sim_tick();
+        CHECK_EQ(wr.duty, 0);
+        CHECK(!drive_poll_event(&ev)); /* no stall, nothing else */
+    }
+    CHECK_EQ(drive_status()->mode, DRIVE_SPEED);
+    CHECK(wl.duty > 0);
+    CHECK(abs(drive_status()->spd_l_x10 - 600) <= 60);
+    CHECK_EQ(drive_status()->set_r_x10, 0);
+    CHECK_EQ(drive_status()->duty_r, 0);
+    CHECK(fabs(wr.pos) < 0.5);
+    CHECK(!drive_status()->logging); /* a plain speed command is not a logged test */
+}
+
+/*
+ * A command never inherits anything from the one before it: not the
+ * integrator of the speed loops, not the ramp of a run, not queued events,
+ * not changed gains after a restart.
+ */
+static void
+test_each_command_starts_clean(void) {
+    drive_event_t ev;
+
+    /* After a stop the status shows a robot at rest. */
+    sim_reset(1.4, 0.05, 120, 1.0);
+    CHECK(drive_cmd_speed(100, 100, 5000));
+    for (int t = 0; t < 100; t++) {
+        sim_tick();
+    }
+    int16_t steady_duty = wl.duty;
+    CHECK(steady_duty > 600); /* most of this is the integrator by now */
+    drive_stop();
+    CHECK_EQ(drive_status()->set_l_x10, 0);
+    CHECK_EQ(drive_status()->set_r_x10, 0);
+    CHECK_EQ(drive_status()->duty_l, 0);
+    CHECK_EQ(drive_status()->duty_r, 0);
+    for (int t = 0; t < 60; t++) {
+        sim_tick();
+    }
+
+    /*
+     * A slow command from rest. Its first duty is the proportional part,
+     * 366 / 256 * 200 = 285, plus one integrator step, 4571 * 200 / 100 / 256 = 35.
+     * Any integrator left over from the earlier command would add hundreds.
+     */
+    CHECK(drive_cmd_speed(20, 20, 1000));
+    sim_tick();
+    CHECK_EQ(wl.duty, 320);
+    CHECK_EQ(wr.duty, 320);
+    drive_stop();
+
+    /*
+     * A new command given while another is still running also starts from
+     * clean loops. At 100 mm/s a command for 20 mm/s sees an error of about
+     * -800, and with no integrator left the output goes straight to about
+     * -1140. With the old integrator still in place it would be near -340.
+     */
+    sim_reset(1.4, 0.05, 120, 1.0);
+    CHECK(drive_cmd_speed(100, 100, 5000));
+    for (int t = 0; t < 100; t++) {
+        sim_tick();
+    }
+    CHECK(drive_cmd_speed(20, 20, 1000));
+    sim_tick();
+    CHECK(wl.duty < -900);
+    CHECK(wr.duty < -900);
+
+    /* A second run starts its ramp from zero again: 3 mm/s on its first tick. */
+    sim_reset(1.4, 0.05, 120, 1.0);
+    CHECK(drive_cmd_run(60, CRUISE_SPEED_MM_S));
+    CHECK(drive_status()->logging); /* a run is a logged test */
+    CHECK(run_until(DRIVE_EV_RUN_DONE, &ev, 1000) > 0);
+    CHECK(drive_cmd_run(60, CRUISE_SPEED_MM_S));
+    sim_tick();
+    CHECK_EQ(drive_status()->set_l_x10, RUN_ACCEL_X10_PER_TICK);
+    CHECK_EQ(drive_status()->set_r_x10, RUN_ACCEL_X10_PER_TICK);
+    drive_stop();
+
+    /* The position zero holds on the following ticks. It is not just a one-off change of the report. */
+    sim_reset(1.4, 0.05, 120, 1.0);
+    CHECK(drive_cmd_duty(600, 300, 500));
+    CHECK(run_until(DRIVE_EV_TIMEOUT, &ev, 100) > 0);
+    for (int t = 0; t < 60; t++) {
+        sim_tick();
+    }
+    CHECK(drive_status()->pos_l > 500 && drive_status()->pos_r > 100);
+    drive_zero_position();
+    sim_tick();
+    sim_tick();
+    CHECK(abs((int) drive_status()->pos_l) <= 1);
+    CHECK(abs((int) drive_status()->pos_r) <= 1);
+
+    /* Starting the firmware again drops queued events and puts the default gains back. */
+    CHECK(drive_cmd_duty(300, 300, 10));
+    sim_tick();
+    sim_tick(); /* its "done" event is now waiting */
+    drive_gains()->kp_q8 = 1;
+    drive_gains()->ki_q8 = 2;
+    drive_gains()->kff_q8 = 3;
+    drive_gains()->ff_offset = 4;
+    drive_init();
+    CHECK(!drive_poll_event(&ev));
+    CHECK_EQ(drive_gains()->kp_q8, PI_KP_Q8);
+    CHECK_EQ(drive_gains()->ki_q8, PI_KI_Q8);
+    CHECK_EQ(drive_gains()->kff_q8, PI_KFF_Q8);
+    CHECK_EQ(drive_gains()->ff_offset, PI_FF_OFFSET);
+    CHECK_EQ(drive_gains()->out_max, 1200);
+    CHECK_EQ(drive_gains()->rate_hz, 100);
+}
+
+/*
+ * The correction that keeps a run straight may change each wheel's speed by
+ * a quarter at most. Holding one wheel for a moment makes the two sides
+ * differ by far more than that would need, in both directions.
+ */
+static void
+test_run_correction_is_limited(void) {
+    for (int held = 0; held < 2; held++) {
+        wheel_t *wheel = held ? &wr : &wl;
+
+        sim_reset(1.4, 0.05, 120, 1.0);
+        CHECK(drive_cmd_run(1000, CRUISE_SPEED_MM_S));
+        for (int t = 0; t < 100; t++) {
+            sim_tick();
+        }
+        CHECK_EQ(drive_status()->set_l_x10, 1000);
+        wheel->stuck = true;
+        for (int t = 0; t < 30; t++) { /* 300 ms, shorter than the stall time */
+            sim_tick();
+            CHECK(drive_status()->set_l_x10 >= 750 && drive_status()->set_l_x10 <= 1250);
+            CHECK(drive_status()->set_r_x10 >= 750 && drive_status()->set_r_x10 <= 1250);
+        }
+        /* The side that was held is behind, so it gets the full extra quarter and the other side loses it. */
+        CHECK_EQ(held ? drive_status()->set_r_x10 : drive_status()->set_l_x10, 1250);
+        CHECK_EQ(held ? drive_status()->set_l_x10 : drive_status()->set_r_x10, 750);
+        wheel->stuck = false;
+        drive_stop();
+    }
+}
+
+/*
+ * If nothing reads the events, the queue of four fills up and later events
+ * are dropped. The motion itself must not care, and the oldest four are
+ * still there in order when someone finally reads them.
+ */
+static void
+test_unread_events_do_not_pile_up(void) {
+    drive_event_t ev;
+
+    sim_reset(1.4, 0.05, 120, 1.0);
+    CHECK(drive_cmd_sweep(1000));
+    for (int t = 0; t < 700; t++) {
+        sim_tick(); /* ten sweep points and the end of the sweep, none of them read */
+    }
+    CHECK_EQ(drive_status()->mode, DRIVE_IDLE);
+    CHECK_EQ(wl.duty, 0);
+    for (int32_t point = 1; point <= 4; point++) {
+        CHECK(drive_poll_event(&ev));
+        CHECK_EQ(ev.type, DRIVE_EV_SWEEP_POINT);
+        CHECK_EQ(ev.a, 120 * point);
+    }
+    CHECK(!drive_poll_event(&ev));
+
+    /* The queue works normally again afterward. */
+    CHECK(drive_cmd_duty(300, 300, 50));
+    CHECK(run_until(DRIVE_EV_TIMEOUT, &ev, 20) > 0);
+}
+
+/*
+ * A motor wired backwards turns the wrong way, so more duty makes the error
+ * worse. The speed loop must not sit at full duty forever. The stall rule
+ * counts a wheel turning the wrong way as stalled, which stops both motors
+ * within about half a second.
+ */
+static void
+test_wrong_way_motor_is_stopped(void) {
+    static const int16_t speeds[] = {60, -100};
+
+    for (size_t i = 0; i < 2; i++) {
+        drive_event_t ev;
+
+        sim_reset(1.4, 0.05, 120, 1.0);
+        wr.k = -wr.k; /* the right motor runs backwards */
+        CHECK(drive_cmd_speed(speeds[i], speeds[i], 20000));
+        int ticks_until_stop = run_until(DRIVE_EV_STALL, &ev, 200);
+        CHECK(ticks_until_stop > 0 && ticks_until_stop <= (int) STALL_TICKS + 12);
+        CHECK_EQ(ev.a, 1); /* the right wheel is the one reported */
+        CHECK_EQ(drive_status()->mode, DRIVE_IDLE);
+        CHECK_EQ(wl.duty, 0);
+        CHECK_EQ(wr.duty, 0);
+        CHECK(fabs(wr.pos) < 80.0); /* it did not get far the wrong way */
+    }
+}
+
+/*
+ * Random commands, stops and locks for a long time, on random motors. After
+ * every tick the basic promises must hold: duty inside full scale, motors
+ * untouched while locked, and every command ends by itself.
+ */
+static void
+test_random_command_storm(void) {
+    uint32_t state = 12345;
+    int idle_for = 0, busy_for = 0, commands = 0, finished = 0;
+    drive_event_t ev;
+
+    sim_reset(1.4, 0.05, 120, 1.0);
+    for (long t = 0; t < 400000; t++) {
+        state = state * 1664525u + 1013904223u;
+        uint32_t r = state >> 8;
+        int16_t a = (int16_t) ((int) (r % 2601u) - 1300); /* past both limits now and then */
+        int16_t b = (int16_t) ((int) ((r >> 5) % 2601u) - 1300);
+        uint16_t ms = (uint16_t) ((r >> 3) % 32000u);
+
+        switch (r % 400u) {
+        case 0:
+            commands += drive_cmd_duty(a, b, ms);
+            break;
+        case 1:
+            commands += drive_cmd_speed((int16_t) (a / 4), (int16_t) (b / 4), ms);
+            break;
+        case 2:
+            commands += drive_cmd_step((int16_t) (a / 4), ms);
+            break;
+        case 3:
+            commands += drive_cmd_run((int16_t) (a * 2), (int16_t) (b / 4));
+            break;
+        case 4:
+            commands += drive_cmd_sweep((int16_t) (b + 300));
+            break;
+        case 5:
+            drive_stop();
+            break;
+        case 6:
+            motor_lock();
+            break;
+        case 7:
+        case 8:
+            motor_unlock();
+            break;
+        case 9:
+            drive_zero_position();
+            break;
+        case 10: /* a different robot: weak, strong, sluggish, sticky or with a wheel held */
+            wl.k = 0.3 + (double) (r % 30u) / 10.0;
+            wr.k = 0.3 + (double) ((r >> 4) % 30u) / 10.0;
+            wl.tau = wr.tau = 0.01 + (double) ((r >> 9) % 20u) / 100.0;
+            wl.deadband = wr.deadband = (double) ((r >> 6) % 400u);
+            wl.stuck = ((r >> 12) % 5u) == 0u;
+            break;
+        default:
+            break;
+        }
+
+        int calls_before = motor_set_calls;
+        bool locked_before = motor_locked();
+        sim_tick();
+        while (drive_poll_event(&ev)) {
+            finished += ev.type != DRIVE_EV_SWEEP_POINT;
+        }
+
+        CHECK_EQ(motor_set_out_of_range, 0);
+        if (locked_before) {
+            /* A locked robot is idle and the control loop leaves the motors alone. */
+            CHECK_EQ(motor_set_calls, calls_before);
+            CHECK_EQ(drive_status()->mode, DRIVE_IDLE);
+            CHECK(wl.duty == 0 && wr.duty == 0);
+        }
+        if (drive_status()->mode == DRIVE_IDLE) {
+            CHECK(wl.duty == 0 && wr.duty == 0); /* idle always means braked */
+            CHECK(!drive_status()->logging);
+            idle_for++;
+            busy_for = 0;
+        } else {
+            busy_for++;
+            idle_for = 0;
+        }
+        /* The longest any command may run: a 30 s run or command plus the rest phases around it. */
+        CHECK(busy_for <= 3200);
+        if (busy_for > 3200) {
+            printf("  a command never ended (mode %d) at tick %ld\n", drive_status()->mode, t);
+            return;
+        }
+    }
+    CHECK(commands > 1000); /* the storm really did start many commands */
+    CHECK(finished > 500);  /* and many ran to an event */
+    (void) idle_for;
+}
+
+/*
+ * A run measures its distance from where each wheel is when it starts, and
+ * the position report is measured from where the robot was at start-up.
+ * Both must hold when the wheels have already turned, by different amounts.
+ */
+static void
+test_run_after_earlier_motion(void) {
+    drive_event_t ev;
+
+    sim_reset(1.4, 0.05, 120, 1.0);
+    CHECK(drive_cmd_duty(800, 300, 1500)); /* a curve: the left wheel travels much further */
+    CHECK(run_until(DRIVE_EV_TIMEOUT, &ev, 400) > 0);
+    for (int i = 0; i < 50; i++) {
+        sim_tick();
+    }
+    double start_l = wl.pos, start_r = wr.pos;
+    CHECK(start_l - start_r > 50.0);
+
+    CHECK(drive_cmd_run(300, CRUISE_SPEED_MM_S));
+    CHECK(run_until(DRIVE_EV_RUN_DONE, &ev, 3000) > 0);
+    CHECK(fabs((wl.pos - start_l) - 300.0) < 3.0);
+    CHECK(fabs((wr.pos - start_r) - 300.0) < 3.0);
+    CHECK(fabs(ev.a / 10.0 - 300.0) < 3.0); /* the report is the distance of this run, not the total */
+    CHECK(fabs(ev.b / 10.0 - 300.0) < 3.0);
+
+    /* A robot whose encoders already hold counts when the firmware starts reports position zero. */
+    wl.pos = 250.0;
+    wr.pos = -40.0;
+    latched_l = counts_of(wl.pos);
+    latched_r = counts_of(wr.pos);
+    wl.v = wr.v = 0.0;
+    wl.duty = wr.duty = 0;
+    drive_init();
+    sim_tick();
+    CHECK_EQ(drive_status()->pos_l, 0);
+    CHECK_EQ(drive_status()->pos_r, 0);
+    CHECK_EQ(drive_status()->spd_l_x10, 0); /* and no phantom speed from the jump */
+    CHECK_EQ(drive_status()->spd_r_x10, 0);
+
+    /* One wheel twice as strong as the other: the correction is at its limit and the run still ends straight. */
+    static const double scales[] = {0.5, 2.0};
+    for (size_t i = 0; i < 2; i++) {
+        sim_reset(1.0, 0.05, 120, scales[i]);
+        CHECK(drive_cmd_run(500, PUSH_SPEED_MM_S));
+        CHECK(run_until(DRIVE_EV_RUN_DONE, &ev, 3000) > 0);
+        CHECK(fabs(wl.pos - wr.pos) < 2.0);
+        CHECK(fabs((wl.pos + wr.pos) / 2.0 - 500.0) < 3.0);
+    }
+}
+
+/*
  * A run commanded faster than the motors can go must still end straight.
  * The ramp has to stop rising once a motor is at full duty. Otherwise both
  * loops sit at the limit and the weaker wheel falls behind.
@@ -487,6 +875,13 @@ test_arguments(void) {
     CHECK(!drive_cmd_speed(60, 60, MAX_CMD_MS + 1u));
     CHECK(!drive_cmd_duty(1001, 0, 1000));
     CHECK(!drive_cmd_duty(0, -1001, 1000));
+    CHECK(!drive_cmd_duty(-1001, 0, 1000));
+    CHECK(!drive_cmd_duty(0, 1001, 1000));
+    CHECK(!drive_cmd_duty(1001, 1001, 1000));
+    CHECK(!drive_cmd_duty(500, 500, 0));
+    CHECK(!drive_cmd_duty(500, 500, MAX_CMD_MS + 1u));
+    CHECK(drive_cmd_duty(1000, -1000, MAX_CMD_MS)); /* the limits themselves are allowed */
+    drive_stop();
     CHECK(!drive_cmd_step(0, 1000));
     CHECK(!drive_cmd_step(60, 0));
     CHECK(!drive_cmd_run(0, 100));
@@ -526,6 +921,13 @@ main(void) {
     test_open_loop();
     test_command_duration();
     test_run_faster_than_possible();
+    test_run_after_earlier_motion();
+    test_wrong_way_motor_is_stopped();
+    test_unread_events_do_not_pile_up();
+    test_one_wheel_at_rest();
+    test_each_command_starts_clean();
+    test_run_correction_is_limited();
+    test_random_command_storm();
     test_arguments();
     CHECK_EQ(motor_set_out_of_range, 0); /* drive.c never asked for more than full duty */
     return test_result("test_drive_sim");

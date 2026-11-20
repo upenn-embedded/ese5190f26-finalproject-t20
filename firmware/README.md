@@ -4,14 +4,24 @@ This folder holds the firmware for the DeskDozer robot. It is plain C written di
 
 ## Where things stand
 
-We have not run this build on the robot yet, so nothing in this document counts as a result. What we could check on a laptop is listed below.
+The normal build boots on a USB-powered AVR128DB48 Curiosity Nano. On November 18, 2026, the bare board scanned its four disconnected cliff inputs, kept the motors locked and exchanged task packets over USB. Motion, braking latency and sensor calibration still need the assembled robot. See the [bench results and serial captures](../validation/sprint1/nano-2026-11-18/README.md).
+
+The following checks run on a laptop.
 
 1. The code compiles for the AVR128DB48 with no warnings.
-2. The modules that do not touch hardware pass their unit tests, which run on the laptop with `make test`.
+2. Every module passes its unit tests, which run on the laptop with `make test`. The drivers are tested there against fake chip registers.
 3. The speed controller meets the settling requirement of SRS-02 when it runs against a simple motor model over a wide range of motor parameters. That is a simulation. It tells us the logic and the units are right, but it says nothing about how the real motors behave.
 4. In the MPLAB X simulator the control task starts every 10 ms and one pass takes a few hundred microseconds. The simulator does not model the ADC scan or the UART properly, so the cliff unlock and the serial link can only be confirmed on the board.
 
-Any number that goes into a sprint review or the final report has to be measured on the robot by following the steps in this document.
+For robot-level results in a sprint review or final report, use the measurement procedures below.
+
+## How the firmware works
+
+![How the DeskDozer firmware is connected](docs/firmware-diagram.svg)
+
+The diagram reads from left to right. Hardware on the left raises interrupts, and each interrupt handler does one small job and hands its result to the main loop. The main loop does the real work in two rhythms. Every 10 ms it runs the control tick, which turns encoder counts into wheel speeds, runs the PI loops and writes new duty values to the motor driver. In the time between two ticks it handles serial input one byte at a time and advances the IMU driver by one step.
+
+The orange path is the one to remember. The cliff sensors and the STOP button do not wait for the main loop. Their interrupt handlers brake both motors themselves and set the motor lock, and from then on the control loop is not allowed to drive the motors until someone clears the lock with the `c` command. This is what lets the robot stop at a table edge even if the main loop is busy or stuck.
 
 ## How the code is organized
 
@@ -23,12 +33,15 @@ The source is split into three folders by what the code is allowed to touch. Tha
 | `src/drivers/` | one file per peripheral: the 1 ms timer, both UARTs, the motor PWM, the encoders, the button, the ADC, the I2C bus and the IMU | yes |
 | `src/control/` | the logic that decides what the robot does: quadrature decoding, speed estimation, the PI loop, the drive modes, the cliff decision, the gyro bias and the loop timing statistics | no |
 | `src/comms/` | everything about text going in and out: command parsing, the object packet, and the report lines | no |
-| `test/` | unit tests for `control/` and `comms/`, and a motor model that lets the real drive code run on a laptop | |
+| `test/` | unit tests for every folder above, a motor model that lets the real drive code run on a laptop, and fake chip registers that let the drivers run there too | |
+| `docs/` | the firmware diagram shown above | |
 | `tools/` | Python scripts for recording, checking and plotting logs | |
 
 If you are new to the code, read `src/main.c` first. It is short, and it shows the order in which things are initialized and what happens on every 10 ms tick. After that, `src/control/drive.c` is where the motion behavior lives. Every header starts with a comment that explains what its file is for, so skimming the headers of a folder is a quick way to get an overview.
 
 ## Wiring
+
+The [pinout and circuit diagrams](../output/pdf/deskdozer-pinout-and-circuits.pdf) show the Nano headers from the component side, both power configurations and the point-to-point wiring for each breakout. Page 3 covers the four cliff sensors. Asterisks on the pinout identify proposed connections that need additional firmware.
 
 | Pin | Connects to | Notes |
 | --- | --- | --- |
@@ -104,6 +117,18 @@ If you would rather use another serial monitor, set it to 115200 baud and turn D
 
 Each line the robot sends starts with a letter that identifies it. The formats are listed at the top of [src/comms/report.h](src/comms/report.h).
 
+## Watching the blade force sensor
+
+`tools/fsr_viewer.html` shows the FSR on PD4 live, for bench checks and demos. Open the file in Chrome or Edge, which can talk to serial ports, press Connect and choose the Nano's `/dev/cu.usbmodem…` port. Close `capture.py`, MPLAB X and any other terminal first, because only one program can hold the port. The page needs no internet and no Python packages.
+
+With the current firmware the page sends `a` 25 times a second and reads the fifth ADC value of each `A` line, which is PD4. Nothing it sends moves the motors, and it shows whether the motors are locked. With the Sprint 2 firmware, choose "Sprint 2 sensor stream" to get the 100 Hz `N` lines instead.
+
+The raw ADC counts and the voltage are what the robot measured. The force in newtons comes from a calibration table, and until you calibrate it is the datasheet estimate that `config.h` starts with. To calibrate for HRS-05, put each known load on the center of the blade (0, 51, 102, 204 and 510 g for 0, 0.5, 1, 2 and 5 N), press Capture, lift the load off, and repeat five times per load. The page checks that every reading at one load is below every reading at the next heavier load, can apply the table to its own force readout, and prints the lines to copy into `FSR_CAL_RAW`, `FSR_CAL_MN` and the `BLADE_*` thresholds in `config.h`. Download captures saves the 25 readings for the validation table.
+
+Start recording and Download CSV save a session, and a saved CSV or a serial log with `A` or `N` lines can be loaded back to replay it. "Try simulated input" draws made-up data so the page can be tried without the robot. It is labeled as simulated wherever it appears, so never present it as a measurement.
+
+The contact and overload flags on the page are worked out in the browser from the samples it receives. They use the firmware's levels but are not the firmware's own flags, and the serial link adds its own delay, so the SRS-06 timing still needs the oscilloscope.
+
 ## The motor lock
 
 The motors are locked every time the board boots. They also lock when a cliff sensor trips, when SW0 is pressed, when the ADC stops updating or when the serial input gets corrupted. The only way to unlock them is the `c` command, and it only works while all four cliff sensors read safe and SW0 is released. The `a` command shows what each sensor currently reads.
@@ -174,6 +199,32 @@ make flash-cliff-block-test
 ```
 
 This build freezes the main loop as soon as the motors are driven, which leaves the interrupt as the only thing that can brake. Because the loop is frozen, the PI controller cannot run, so the only motion command it accepts is `d`. Use the duty that gave about 100 mm/s in your sweep, for example `d 700 700 5000`, and keep a hand near the robot. After a run the firmware no longer answers, and unplugging and replugging the USB cable brings it back. When the captures are done, run `make flash` to put the normal firmware back on the board.
+
+## Tests
+
+`make test` builds and runs everything below on the laptop in well under a minute. No board is needed.
+
+| Test program | What it covers |
+| --- | --- |
+| `test_units` | quadrature decoding, speed estimation, the PI loop, the sweep fit, number formatting, command parsing and the loop timing statistics |
+| `test_drive_sim` | the real drive code against the motor model: step tests over a wide range of motors, straight runs, stall and lock handling, a motor wired backwards and a long storm of random commands |
+| `test_packet`, `test_console` | the object packet parser and the way commands and packets share one serial port |
+| `test_sensors` | the cliff decision, the gyro bias and the IMU driver against a fake I2C bus |
+| `test_report` | the exact text of every line the robot prints, since the Python tools depend on it |
+| `test_drv_motion`, `test_drv_uart`, `test_drv_adc_twi` | the register level drivers: what each one writes to the chip and how it reacts to what it reads |
+| `test_main` | the start-up order, the main loop and the 10 ms control tick in `main.c`, including the lock that follows a missed tick |
+| `test_commands` | every serial command, the lock and unlock rules and every way of stopping. It ends with a fuzzer that feeds random input and checks the safety rules after every byte. It is built a second time the way the SRS-07 test firmware is built. |
+| `test_*.py` | the capture, analysis, plotting and upload scripts, and the logic of the force viewer (run in Node, skipped without it) |
+
+The driver tests work by pointing every chip register at ordinary memory, which is set up in `test/fake_avr/`. A test can then set a register, call a driver function or an interrupt handler, and look at what was written. This checks the logic of a driver but not the chip itself. A fake register does not clear a flag when a 1 is written to it, for example, so whether the real hardware behaves the way a driver assumes can only be confirmed on the board.
+
+To see how much of the firmware the tests actually execute, run `make coverage`. It rebuilds the tests with coverage instrumentation, prints a table with one row per source file, and writes a listing to `build/cov/lines.txt` in which every line that never ran has a count of 0. At the moment the only lines that never run are ones a laptop cannot reach, such as the handler for unexpected interrupts, which ends in a reset.
+
+For a longer fuzzing session, give the fuzzer the number of bytes per seed and the number of seeds.
+
+```sh
+build/host/test_commands 5000000 20
+```
 
 ## Trying the tools without a robot
 

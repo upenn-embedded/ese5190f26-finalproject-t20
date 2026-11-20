@@ -46,6 +46,7 @@ extern PORTMUX_t fake_PORTMUX;
 extern VREF_t fake_VREF;
 extern RSTCTRL_t fake_RSTCTRL;
 extern MVIO_t fake_MVIO;
+extern OPAMP_t fake_OPAMP;
 
 #undef SREG
 #undef CCP
@@ -67,6 +68,7 @@ extern MVIO_t fake_MVIO;
 #undef VREF
 #undef RSTCTRL
 #undef MVIO
+#undef OPAMP
 
 #define SREG    fake_SREG
 #define CCP     fake_CCP
@@ -88,6 +90,7 @@ extern MVIO_t fake_MVIO;
 #define VREF    fake_VREF
 #define RSTCTRL fake_RSTCTRL
 #define MVIO    fake_MVIO
+#define OPAMP   fake_OPAMP
 
 /* On the chip this unlocks a protected register first. Here it is a plain write. */
 #define _PROTECTED_WRITE(reg, value) ((reg) = (value))

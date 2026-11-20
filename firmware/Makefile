@@ -3,6 +3,7 @@
 #   make            build build/deskdozer.elf and .hex
 #   make flash      build, then program the board through the debugger on the Nano
 #   make test       build and run the unit tests on the laptop (no board needed)
+#   make coverage   show how much of each firmware file the tests execute
 #   make sim-log    build build/host/sim_log, which prints simulated robot logs
 #   make format     run clang-format on every C file
 #   make size       flash and RAM use
@@ -10,6 +11,7 @@
 #   make clean      delete build/
 #
 #   make flash-cliff-block-test   build and flash the SRS-07 test build (see README.md)
+#   make flash-contact-probe      build and flash the SRS-06 test build, where PE3 copies the contact flag
 #
 # The compiler is avr-gcc together with Microchip's AVR-Dx device pack, which
 # holds the AVR128DB48 register definitions. Both come with MPLAB X and XC8,
@@ -70,7 +72,7 @@ CFLAGS := $(TARGET_FLAGS) -std=gnu99 -O2 -g $(INCLUDES) \
 LDFLAGS := $(TARGET_FLAGS) -Wl,--gc-sections -Wl,-Map=$(BUILD)/$(TARGET).map
 
 .DEFAULT_GOAL := all
-.PHONY: all check flash size info clean test format sim-log cliff-block-test flash-cliff-block-test FORCE
+.PHONY: all check flash size info clean test coverage format sim-log cliff-block-test flash-cliff-block-test contact-probe flash-contact-probe FORCE
 .DELETE_ON_ERROR:
 
 all: check $(HEX)
@@ -111,6 +113,14 @@ cliff-block-test:
 flash-cliff-block-test:
 	$(MAKE) BUILD=build/cliff-block-test EXTRA_CFLAGS=-DCLIFF_BLOCK_TEST flash
 
+# The SRS-06 test build: PE3 shows the blade contact flag instead of the
+# control-task timing, so an oscilloscope can compare it with the FSR voltage.
+contact-probe:
+	$(MAKE) BUILD=build/contact-probe EXTRA_CFLAGS=-DCONTACT_PROBE all
+
+flash-contact-probe:
+	$(MAKE) BUILD=build/contact-probe EXTRA_CFLAGS=-DCONTACT_PROBE flash
+
 size: all
 	@"$(SIZE)" -A $(ELF) | grep -E "^\.(text|data|rodata|bss|noinit) |^section"
 
@@ -145,6 +155,14 @@ SENSOR_SRCS  := $(CONTROL)/cliff.c $(CONTROL)/gyro_bias.c src/drivers/imu.c
 SIMLOG_SRCS  := $(DRIVE_SRCS) $(CONTROL)/looptime.c $(COMMS)/fmt.c $(COMMS)/report.c
 REPORT_SRCS  := $(COMMS)/report.c $(COMMS)/fmt.c $(CONTROL)/looptime.c $(CONTROL)/fit.c $(CONTROL)/speed.c
 
+# Sprint 2: navigation, pushing and the blade and range sensors.
+GEOM_SRCS    := $(CONTROL)/trig.c $(CONTROL)/geom.c
+PLAN_SRCS    := $(CONTROL)/grid.c $(CONTROL)/astar.c $(GEOM_SRCS)
+PUSH_SRCS    := $(CONTROL)/push_plan.c $(GEOM_SRCS)
+ODOM_SRCS    := $(CONTROL)/odom.c $(GEOM_SRCS)
+FOLLOW_SRCS  := $(CONTROL)/follow.c $(ODOM_SRCS) $(DRIVE_SRCS)
+ANALOG_SRCS  := $(CONTROL)/blade.c $(CONTROL)/range.c
+
 $(BUILD)/host/test_units: test/test_units.c $(UNITS_SRCS) $(HOST_HEADERS) | $(BUILD)/host
 	$(HOSTCC) $(HOST_CFLAGS) -Wconversion -o $@ test/test_units.c $(UNITS_SRCS)
 
@@ -169,7 +187,27 @@ sim-log: $(BUILD)/host/sim_log
 $(BUILD)/host/test_report: test/test_report.c $(REPORT_SRCS) $(HOST_HEADERS) | $(BUILD)/host
 	$(HOSTCC) $(HOST_CFLAGS) -Wconversion -o $@ test/test_report.c $(REPORT_SRCS)
 
-HOST_TESTS := test_units test_drive_sim test_packet test_console test_sensors test_report
+$(BUILD)/host/test_geom: test/test_geom.c $(GEOM_SRCS) $(HOST_HEADERS) | $(BUILD)/host
+	$(HOSTCC) $(HOST_CFLAGS) -Wconversion -o $@ test/test_geom.c $(GEOM_SRCS) -lm
+
+$(BUILD)/host/test_plan: test/test_plan.c $(PLAN_SRCS) $(HOST_HEADERS) | $(BUILD)/host
+	$(HOSTCC) $(HOST_CFLAGS) -Wconversion -o $@ test/test_plan.c $(PLAN_SRCS) -lm
+
+$(BUILD)/host/test_push: test/test_push.c $(PUSH_SRCS) $(HOST_HEADERS) | $(BUILD)/host
+	$(HOSTCC) $(HOST_CFLAGS) -Wconversion -o $@ test/test_push.c $(PUSH_SRCS) -lm
+
+$(BUILD)/host/test_odom: test/test_odom.c $(ODOM_SRCS) $(HOST_HEADERS) | $(BUILD)/host
+	$(HOSTCC) $(HOST_CFLAGS) -Wconversion -o $@ test/test_odom.c $(ODOM_SRCS) -lm
+
+# The follower against the motor model, so it is built like test_drive_sim.
+$(BUILD)/host/test_follow: test/test_follow.c $(FOLLOW_SRCS) $(HOST_HEADERS) | $(BUILD)/host
+	$(HOSTCC) $(HOST_CFLAGS) -o $@ test/test_follow.c $(FOLLOW_SRCS) -lm
+
+$(BUILD)/host/test_analog: test/test_analog.c $(ANALOG_SRCS) $(HOST_HEADERS) | $(BUILD)/host
+	$(HOSTCC) $(HOST_CFLAGS) -Wconversion -o $@ test/test_analog.c $(ANALOG_SRCS)
+
+HOST_TESTS := test_units test_drive_sim test_packet test_console test_sensors test_report \
+              test_geom test_plan test_push test_odom test_follow test_analog
 
 # ---- Driver and command tests against fake registers ---------------------------
 #
@@ -195,12 +233,18 @@ $(BUILD)/host/test_drv_%: test/test_drv_%.c $(DRIVER_SRCS) $(HOST_HEADERS) $(FAK
 $(BUILD)/host/test_commands: test/test_commands.c $(COMMANDS_SRCS) $(HOST_HEADERS) $(FAKE_HEADERS) | $(BUILD)/host
 	$(HOSTCC) $(HOST_CFLAGS) $(FAKE_AVR) -o $@ test/test_commands.c $(COMMANDS_SRCS) -lm
 
+# main.c is included by its test directly, so it is a dependency and not a source to link.
+MAIN_SRCS := $(CONTROL)/looptime.c test/fake_avr/fake_avr.c
+
+$(BUILD)/host/test_main: test/test_main.c src/main.c $(MAIN_SRCS) $(HOST_HEADERS) $(FAKE_HEADERS) | $(BUILD)/host
+	$(HOSTCC) $(HOST_CFLAGS) $(FAKE_AVR) -o $@ test/test_main.c $(MAIN_SRCS)
+
 # The same command tests again, built the way the SRS-07 test firmware is built.
 $(BUILD)/host/test_commands_cliff_block: test/test_commands.c $(COMMANDS_SRCS) $(HOST_HEADERS) $(FAKE_HEADERS) | $(BUILD)/host
 	$(HOSTCC) $(HOST_CFLAGS) $(FAKE_AVR) -DCLIFF_BLOCK_TEST -o $@ test/test_commands.c $(COMMANDS_SRCS) -lm
 
 ifneq ($(wildcard $(DFP)/include/avr/ioavr128db48.h),)
-HOST_TESTS += test_drv_motion test_drv_uart test_drv_adc_twi test_commands test_commands_cliff_block
+HOST_TESTS += test_drv_motion test_drv_uart test_drv_adc_twi test_main test_commands test_commands_cliff_block
 else
 $(info note: AVR-Dx device pack not found, so the driver and command tests are skipped)
 endif
@@ -208,6 +252,45 @@ endif
 test: $(addprefix $(BUILD)/host/,$(HOST_TESTS))
 	@for t in $(HOST_TESTS); do $(BUILD)/host/$$t || exit 1; done
 	@PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s test -p 'test_*.py'
+
+# ---- Coverage -----------------------------------------------------------------
+#
+# Rebuilds every test with clang's coverage instrumentation, runs them, and
+# prints for each firmware file how many of its lines the tests executed.
+# The full listing with the lines that never ran goes to build/cov/lines.txt.
+# Needs clang with llvm-profdata and llvm-cov (on macOS they come with Xcode).
+
+LLVM_PROFDATA ?= $(if $(shell command -v llvm-profdata 2>/dev/null),llvm-profdata,xcrun llvm-profdata)
+LLVM_COV      ?= $(if $(shell command -v llvm-cov 2>/dev/null),llvm-cov,xcrun llvm-cov)
+COV           := $(BUILD)/cov
+COV_CC        := $(HOSTCC) -std=c99 -O0 -g -w -fprofile-instr-generate -fcoverage-mapping $(INCLUDES) -Itest
+
+coverage:
+	@rm -rf $(COV) && mkdir -p $(COV)
+	@$(COV_CC) -o $(COV)/test_units test/test_units.c $(UNITS_SRCS)
+	@$(COV_CC) -o $(COV)/test_drive_sim test/test_drive_sim.c $(DRIVE_SRCS) -lm
+	@$(COV_CC) -o $(COV)/test_packet test/test_packet.c $(PACKET_SRCS)
+	@$(COV_CC) -o $(COV)/test_console test/test_console.c $(CONSOLE_SRCS)
+	@$(COV_CC) -o $(COV)/test_sensors test/test_sensors.c $(SENSOR_SRCS)
+	@$(COV_CC) -o $(COV)/test_report test/test_report.c $(REPORT_SRCS)
+	@$(COV_CC) -o $(COV)/test_geom test/test_geom.c $(GEOM_SRCS) -lm
+	@$(COV_CC) -o $(COV)/test_plan test/test_plan.c $(PLAN_SRCS) -lm
+	@$(COV_CC) -o $(COV)/test_push test/test_push.c $(PUSH_SRCS) -lm
+	@$(COV_CC) -o $(COV)/test_odom test/test_odom.c $(ODOM_SRCS) -lm
+	@$(COV_CC) -o $(COV)/test_follow test/test_follow.c $(FOLLOW_SRCS) -lm
+	@$(COV_CC) -o $(COV)/test_analog test/test_analog.c $(ANALOG_SRCS)
+	@for t in motion uart adc_twi; do $(COV_CC) $(FAKE_AVR) -o $(COV)/test_drv_$$t test/test_drv_$$t.c $(DRIVER_SRCS) || exit 1; done
+	@$(COV_CC) $(FAKE_AVR) -o $(COV)/test_main test/test_main.c $(MAIN_SRCS)
+	@$(COV_CC) $(FAKE_AVR) -o $(COV)/test_commands test/test_commands.c $(COMMANDS_SRCS) -lm
+	@$(COV_CC) $(FAKE_AVR) -DCLIFF_BLOCK_TEST -o $(COV)/test_commands_cliff_block test/test_commands.c $(COMMANDS_SRCS) -lm
+	@for t in $(HOST_TESTS); do LLVM_PROFILE_FILE=$(COV)/$$t.profraw $(COV)/$$t >/dev/null || exit 1; done
+	@$(LLVM_PROFDATA) merge -o $(COV)/all.profdata $(COV)/*.profraw
+	@$(LLVM_COV) show $(addprefix -object $(COV)/,$(HOST_TESTS)) -instr-profile=$(COV)/all.profdata > $(COV)/lines.txt 2>/dev/null
+	@$(LLVM_COV) report $(addprefix -object $(COV)/,$(HOST_TESTS)) -instr-profile=$(COV)/all.profdata 2>/dev/null \
+		| awk 'BEGIN { printf "%-30s %8s %8s %9s\n", "file", "lines", "not run", "covered" } \
+		       /src\// && !/\.h / { n = split($$1, part, "/firmware/"); printf "%-30s %8s %8s %9s\n", part[n], $$8, $$9, $$10; lines += $$8; missed += $$9 } \
+		       END { if (lines > 0) printf "%-30s %8d %8d %8.2f%%\n", "all firmware source", lines, missed, 100 * (lines - missed) / lines }'
+	@echo "Lines that never ran are marked with a count of 0 in $(COV)/lines.txt"
 
 format:
 	$(CLANG_FORMAT) -i $(foreach dir,$(SRC_DIRS) test test/fake_avr test/fake_avr/avr,$(wildcard $(dir)/*.c $(dir)/*.h))

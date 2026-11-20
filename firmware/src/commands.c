@@ -53,11 +53,13 @@ commands_say(const char *text) {
     out_send();
 }
 
-static void
-field_u16(uint16_t value) {
-    fmt_ch(&out, ',');
-    fmt_u16(&out, value);
-}
+/* Build one line with a report function and send it. */
+#define SEND(report_call)                                                                                                                                                                              \
+    do {                                                                                                                                                                                               \
+        out_begin();                                                                                                                                                                                   \
+        report_call;                                                                                                                                                                                   \
+        out_send();                                                                                                                                                                                    \
+    } while (0)
 
 /* ---- Help ---------------------------------------------------------------------- */
 
@@ -115,14 +117,7 @@ send_object(void) {
         commands_say("# no object uploaded");
         return;
     }
-    out_begin();
-    fmt_str(&out, "O");
-    field_u16(stored_task.sequence);
-    field_u16(stored_task.x_mm);
-    field_u16(stored_task.y_mm);
-    field_u16(stored_task.target_x_mm);
-    field_u16(stored_task.target_y_mm);
-    out_send();
+    SEND(report_object(&out, &stored_task));
 }
 
 /* Answer a packet on the UART it came from, and store the task if it was valid. */
@@ -151,55 +146,15 @@ packet_reply(bool from_bridge, packet_result_t result, const packet_task_t *task
     }
 }
 
-/* A,<raw x5>,<valid>,<unsafe>,<latched>,<age ms>,<frames>,<locked> and one K line per cliff sensor */
 static void
 send_adc(void) {
     adc_snapshot_t sample;
 
     adc_snapshot(&sample);
-    out_begin();
-    fmt_str(&out, "A");
-    for (uint8_t i = 0; i < ADC_SENSOR_CHANNELS; ++i) {
-        field_u16(sample.raw[i]);
+    SEND(report_adc(&out, &sample, motor_locked()));
+    for (uint8_t i = 0; i < 4u; i++) {
+        SEND(report_cliff_threshold(&out, &sample, i));
     }
-    field_u16(sample.valid_mask);
-    field_u16(sample.unsafe_mask);
-    field_u16(sample.latched_mask);
-    field_u16(sample.age_ms);
-    field_u16(sample.frames);
-    field_u16(motor_locked());
-    out_send();
-    for (uint8_t i = 0; i < 4u; ++i) {
-        out_begin();
-        fmt_str(&out, "K");
-        field_u16(i);
-        field_u16(sample.trip[i]);
-        field_u16(sample.clear[i]);
-        out_send();
-    }
-}
-
-/* I,<ms>,<state>,<raw z>,<bias z>,<yaw mdps>,<sample ms>,<samples>,<calibration samples>,<errors> */
-static void
-send_imu(uint32_t now_ms) {
-    const imu_status_t *st = imu_status();
-
-    out_begin();
-    fmt_str(&out, "I,");
-    fmt_u32(&out, now_ms);
-    field_u16((uint16_t) st->state);
-    fmt_ch(&out, ',');
-    fmt_i16(&out, st->raw_z);
-    fmt_ch(&out, ',');
-    fmt_i16(&out, st->bias_z);
-    fmt_ch(&out, ',');
-    fmt_i32(&out, st->yaw_mdps);
-    fmt_ch(&out, ',');
-    fmt_u32(&out, st->sample_ms);
-    field_u16(st->samples);
-    field_u16(st->calibration_samples);
-    field_u16(st->errors);
-    out_send();
 }
 
 static void
@@ -210,12 +165,8 @@ send_fit(void) {
         commands_say("# sweep: no usable data. Check motor power, STBY and the encoder wiring.");
         return;
     }
-    out_begin();
-    report_fit(&out, &fit);
-    out_send();
-    out_begin();
-    report_fit_hint(&out, &fit);
-    out_send();
+    SEND(report_fit(&out, &fit));
+    SEND(report_fit_hint(&out, &fit));
 }
 
 /*
@@ -301,14 +252,12 @@ run_motion_command(char letter, const cmd_t *c) {
             return false;
         }
         return drive_cmd_run((int16_t) a[0], (c->argc == 2u) ? (int16_t) a[1] : CRUISE_SPEED_MM_S);
-    case 'w':
+    default: /* 'w', the only motion letter left */
         if (c->argc > 1u || (c->argc == 1u && !fits_i16(a[0]))) {
             return false;
         }
         fit_clear(&sweep_points);
         return drive_cmd_sweep((c->argc == 1u) ? (int16_t) a[0] : 1000);
-    default:
-        return false;
     }
 }
 
@@ -368,9 +317,7 @@ run_command(const cmd_t *c) {
         if (c->argc != 0u && !set_gains(c)) {
             return false;
         }
-        out_begin();
-        report_gains(&out, drive_gains());
-        out_send();
+        SEND(report_gains(&out, drive_gains()));
         return true;
     case 'l':
         return on_off(c, &log_on, &gyro_log_on);
@@ -397,30 +344,17 @@ run_command(const cmd_t *c) {
     switch (letter) {
     case 't': {
         uint16_t dropped = uart_tx_dropped();
-        out_begin();
-        report_timing(&out, timing, (uint16_t) (dropped - dropped_at_reset));
-        out_send();
+        SEND(report_timing(&out, timing, (uint16_t) (dropped - dropped_at_reset)));
         looptime_reset(timing);
         dropped_at_reset = dropped;
         return true;
     }
     case 'e':
-        out_begin();
-        report_encoders(&out, drive_status(), encoder_error_count());
-        out_send();
+        SEND(report_encoders(&out, drive_status(), encoder_error_count()));
         return true;
     case 'i':
-        out_begin();
-        report_config(&out);
-        out_send();
-        /* U,<debug rx overruns>,<debug tx dropped>,<bridge rx errors>,<bridge tx dropped> */
-        out_begin();
-        fmt_str(&out, "U");
-        field_u16(uart_rx_overruns());
-        field_u16(uart_tx_dropped());
-        field_u16(bridge_uart_rx_errors());
-        field_u16(bridge_uart_tx_dropped());
-        out_send();
+        SEND(report_config(&out));
+        SEND(report_uart_counters(&out, uart_rx_overruns(), uart_tx_dropped(), bridge_uart_rx_errors(), bridge_uart_tx_dropped()));
         return true;
     case 'z':
         drive_zero_position();
@@ -589,10 +523,8 @@ commands_after_tick(uint32_t start_ms, uint16_t period_us) {
     }
 
     if (gyro_log_on) {
-        send_imu(start_ms);
+        SEND(report_imu(&out, start_ms, imu_status()));
     } else if (log_on || drive_status()->logging) {
-        out_begin();
-        report_telemetry(&out, start_ms, period_us, drive_status());
-        out_send();
+        SEND(report_telemetry(&out, start_ms, period_us, drive_status()));
     }
 }

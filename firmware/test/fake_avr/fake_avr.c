@@ -16,6 +16,7 @@ PORTMUX_t fake_PORTMUX;
 VREF_t fake_VREF;
 RSTCTRL_t fake_RSTCTRL;
 MVIO_t fake_MVIO;
+OPAMP_t fake_OPAMP;
 
 #define CLEAR(reg) memset((void *) &(reg), 0, sizeof(reg))
 
@@ -39,6 +40,7 @@ fake_avr_reset(void) {
     CLEAR(fake_VREF);
     CLEAR(fake_RSTCTRL);
     CLEAR(fake_MVIO);
+    CLEAR(fake_OPAMP);
     fake_CCP = 0;
     fake_SREG = FAKE_SREG_I;
 }
