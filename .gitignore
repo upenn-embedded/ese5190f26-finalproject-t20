@@ -22,3 +22,7 @@ __pycache__/
 
 #User Specific Files
 *.atsuo
+
+robot-simulator
+.vscode
+.DS_Store
