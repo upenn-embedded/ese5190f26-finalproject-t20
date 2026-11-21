@@ -17,11 +17,16 @@ SIZE    := $(AVRBIN)avr-size
 AVRDUDE ?= avrdude
 
 CFLAGS  := -mmcu=$(MCU) -B "$(DFP)/gcc/dev/$(MCU)" -isystem "$(DFP)/include" \
-           -std=gnu99 -O2 -g -Wall -Wextra -Werror -ffunction-sections -fdata-sections
+           -Isrc -std=gnu99 -O2 -g -Wall -Wextra -Werror \
+           -ffunction-sections -fdata-sections -MMD -MP
 LDFLAGS := -mmcu=$(MCU) -B "$(DFP)/gcc/dev/$(MCU)" -Wl,--gc-sections
+LDLIBS  := -lm
 
 ELF := $(BUILD)/$(TARGET).elf
 HEX := $(BUILD)/$(TARGET).hex
+SOURCES := $(wildcard src/*.c src/uart/*.c src/robot/*.c)
+OBJECTS := $(patsubst src/%.c,$(BUILD)/%.o,$(SOURCES))
+DEPS := $(OBJECTS:.o=.d)
 
 .DEFAULT_GOAL := all
 .PHONY: all check flash clean info
@@ -36,8 +41,12 @@ check:
 $(BUILD):
 	@mkdir -p $@
 
-$(ELF): src/main.c | $(BUILD)
-	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $<
+$(BUILD)/%.o: src/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c -o $@ $<
+
+$(ELF): $(OBJECTS)
+	$(CC) $(LDFLAGS) -o $@ $^ $(LDLIBS)
 
 $(HEX): $(ELF)
 	"$(OBJCOPY)" -O ihex -R .eeprom -R .fuse -R .lock -R .signature -R .user_signatures $< $@
@@ -52,3 +61,5 @@ info:
 	@echo "compiler    : $(CC)"
 	@echo "device pack : $(DFP)"
 	@echo "output      : $(HEX)"
+
+-include $(DEPS)

@@ -5,12 +5,12 @@
  * processor's default 4 MHz high-frequency oscillator, disables the reset
  * clock divider, and toggles the LED every 500 ms.
  */
-#define F_CPU 4000000UL
-
+#include <processor/processor.h>
 #include <avr/io.h>
 #include <util/delay.h>
 #include <uart/uart.h>
 #include <robot/state.h>
+#include <uart/protocol.h>
 
 void setup() {
     initialise_UART();
@@ -34,6 +34,7 @@ int main(void) {
     while(1){
         if(currentState.currentOp == WAITING){
             //listen on UART
+            receivePath();
         }
 
 

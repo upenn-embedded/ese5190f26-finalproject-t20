@@ -1,6 +1,7 @@
 #include <uart/uart.h>
 #include <avr/io.h>
 #include <math.h>
+#include <processor/processor.h>
 
 void initialise_UART(){
     PORTB.DIRCLR = UART_RX_PIN;

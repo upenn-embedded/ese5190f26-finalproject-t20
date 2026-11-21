@@ -18,10 +18,6 @@ typedef struct RobotState{
     float heading_rad;
 } RobotState;
 
-extern RobotState currentState = {
-    WAITING,
-    {0.f, 0.f},
-    0.f
-};
+extern RobotState currentState;
 
 #endif

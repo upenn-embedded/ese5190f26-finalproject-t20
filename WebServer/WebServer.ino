@@ -166,13 +166,15 @@ void setup(void) {
 
     Serial1.begin(UART_BAUD);
     auto start = std::chrono::high_resolution_clock::now();
+    uint16_t length = sizeof(coords) / sizeof(coords[0]);
+    Serial1.write(static_cast<uint8_t>(length));
+    Serial1.write(static_cast<uint8_t>(length >> 8));
+
     for(auto coord: coords){
       Serial1.write(coord.first);
       Serial1.write(coord.second);
       Serial1.write(CoordType.PATH);
     }
-
-    Serial1.write("END");
 
     auto finish = std::chrono::high_resolution_clock::now();
     Serial.print(std::chrono::duration_cast<std::chrono::nanoseconds>(finish-start).count());

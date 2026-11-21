@@ -1,6 +1,7 @@
 #ifndef ROBOT_PATH_H
 #define ROBOT_PATH_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 typedef enum CoordType{
@@ -17,9 +18,8 @@ typedef struct PathPoint{
 
 #define PATH_CAPACITY 500
 
-extern PathPoint path[PATH_CAPACITY];
-extern uint16_t pathLength;
-
-void setPath(PathPoint* new_path, uint16_t new_pathLength);
+void setPath(const PathPoint* new_path, uint16_t new_pathLength);
+uint16_t getPathLength(void);
+bool getPathPoint(uint16_t index, PathPoint* point);
 
 #endif
