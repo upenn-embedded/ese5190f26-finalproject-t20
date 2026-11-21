@@ -9,6 +9,11 @@
 [Dd]ebug/
 [Rr]elease/
 firmware/build/
+firmware/dist/
+firmware/.generated_files/
+firmware/nbproject/private/
+firmware/nbproject/Makefile-local-*.mk
+firmware/nbproject/Makefile-genesis.properties
 __pycache__/
 
 #Build Results
