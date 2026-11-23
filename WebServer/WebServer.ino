@@ -136,6 +136,7 @@ void setup(void) {
   pinMode(led, OUTPUT);
   digitalWrite(led, 0);
   Serial.begin(115200);
+  Serial1.begin(UART_BAUD, SERIAL_8N1, RX1, TX1);
   WiFi.mode(WIFI_STA);
   WiFi.begin(ssid, password);
   Serial.println("");
@@ -164,7 +165,6 @@ void setup(void) {
       {3,4}
     };
 
-    Serial1.begin(UART_BAUD, SERIAL_8N1, RX1, TX1);
     auto start = std::chrono::high_resolution_clock::now();
     uint16_t length = sizeof(coords) / sizeof(coords[0]);
     Serial1.write(static_cast<uint8_t>(length));
@@ -180,7 +180,6 @@ void setup(void) {
     auto finish = std::chrono::high_resolution_clock::now();
     Serial.print(std::chrono::duration_cast<std::chrono::nanoseconds>(finish-start).count());
     Serial.println("ns");
-    Serial1.end();
 
     server.send(200, "text/plain", "Transmitted data");
   });
