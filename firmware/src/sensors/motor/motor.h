@@ -10,5 +10,8 @@
 extern volatile int32_t interrupts_since_last_rotation[2];
 
 void init_motor_encoder();
+void init_motor_driver();
+void set_left_motor_speed(uint8_t speed, uint8_t direction); //TODO: take speed in metrics and convert internally
+void set_right_motor_speed(uint8_t speed, uint8_t direction); //TODO: take speed in metrics and convert internally
 
 #endif

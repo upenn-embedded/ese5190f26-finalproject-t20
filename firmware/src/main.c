@@ -16,8 +16,11 @@
 
 void setup(void) {
     debug_uart_init();
+    initialise_UART();
     init_motor_encoder();
-
+    init_motor_driver();
+    set_left_motor_speed(255, 1);
+    set_right_motor_speed(255, 0);
     sei(); // for motor readings
 }
 
