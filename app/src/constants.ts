@@ -1,0 +1,22 @@
+// All sizes are in cm.
+
+export const TABLE_LENGTH = 60;
+export const TABLE_WIDTH = 60;
+
+export const ROBOT_LENGTH = 10;
+export const ROBOT_WIDTH = 10;
+
+// The 10 cm square can rotate fully at this start without crossing the table edge.
+export const ROBOT_START_TOP_LEFT_X_CM = 2.5;
+export const ROBOT_START_TOP_LEFT_Y_CM = 2.5;
+
+export const CELL_SIDE = 1;
+
+export const PLANNER_POSITION_STEP_CM = 1;
+export const PLANNER_TURN_STEP_DEG = 15;
+export const PLANNER_GOAL_TOLERANCE_CM = 1;
+export const PLANNER_COLLISION_STEP_CM = 0.25;
+export const PLANNER_COLLISION_TURN_STEP_DEG = 3;
+export const PLANNER_MAX_EXPANSIONS = 60000;
+
+export const SAFE_OFFSET = 0;

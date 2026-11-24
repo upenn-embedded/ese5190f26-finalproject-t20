@@ -1,24 +1,33 @@
 /* eslint-disable react-hooks/refs -- PanResponder callbacks access refs only after touch events, never during render. */
 import * as Haptics from 'expo-haptics';
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { Fragment, forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, PanResponder, StyleSheet, View } from 'react-native';
-import Svg, { Circle, ClipPath, Defs, Image as SvgImage, Line, Polygon } from 'react-native-svg';
+import Svg, { Circle, ClipPath, Defs, Image as SvgImage, Line, Polygon, Polyline, Rect } from 'react-native-svg';
+import { CELL_SIDE, TABLE_LENGTH, TABLE_WIDTH } from '../constants';
+import { GridRun } from '../configurationGrid';
 import { boundaryCorners, pointInBoundary, polygonsOverlap } from '../geometry';
+import { PlannedRoute } from '../pathPlanning';
+import { tableAxes } from '../tableCoordinates';
 import { DetectedObject, ObjectPosition, Photo, Point, RectBoundary } from '../types';
 
 export type ObjectEditorHandle = { undo: () => void; redo: () => void; reset: () => void; canUndo: boolean; canRedo: boolean };
-type Props = { photo: Photo; boundary: RectBoundary; objects: DetectedObject[]; width: number; height: number; onHistoryChange?: (state: { canUndo: boolean; canRedo: boolean }) => void };
+type Props = { photo: Photo; boundary: RectBoundary; objects: DetectedObject[]; width: number; height: number; readOnly?: boolean; selectedObjectId?: string | null; completedObjectIds?: string[]; blockedGridRuns?: GridRun[]; plannedRoute?: PlannedRoute | null; onHistoryChange?: (state: { canUndo: boolean; canRedo: boolean }) => void; onPositionsChange?: (positions: ObjectPosition[]) => void };
 const AnimatedLine = Animated.createAnimatedComponent(Line);
 
-export const ObjectEditor = forwardRef<ObjectEditorHandle, Props>(function ObjectEditor({ photo, boundary, objects, width, height, onHistoryChange }, ref) {
+export const ObjectEditor = forwardRef<ObjectEditorHandle, Props>(function ObjectEditor({ photo, boundary, objects, width, height, readOnly = false, selectedObjectId, completedObjectIds = [], blockedGridRuns = [], plannedRoute, onHistoryChange, onPositionsChange }, ref) {
   const initial = useMemo(() => objects.map((o) => ({ id: o.id, dx: 0, dy: 0 })), [objects]);
   const [positions, setPositions] = useState<ObjectPosition[]>(initial);
   const [preview, setPreview] = useState<{ id: string; dx: number; dy: number; valid: boolean } | null>(null);
   const history = useRef<ObjectPosition[][]>([initial]);
   const historyIndex = useRef(0);
   const boundaryPoints = pointsString(boundaryCorners(boundary, height / width), width, height);
-  const gridLines = boundaryGridLines(boundary, height / width);
+  const gridLines = useMemo(() => {
+    const { horizontalCm, verticalCm } = tableAxes();
+    return boundaryGridLines(boundary, height / width, horizontalCm, verticalCm);
+  }, [boundary, height, width]);
   const dashOffset = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => { onPositionsChange?.(positions); }, [onPositionsChange, positions]);
 
   useEffect(() => {
     const animation = Animated.loop(Animated.timing(dashOffset, {
@@ -43,6 +52,7 @@ export const ObjectEditor = forwardRef<ObjectEditorHandle, Props>(function Objec
 
   const getSavedPosition = (id: string) => positions.find((p) => p.id === id) ?? { id, dx: 0, dy: 0 };
   const getPosition = (id: string) => {
+    if (readOnly && selectedObjectId !== id && !completedObjectIds.includes(id)) return { id, dx: 0, dy: 0 };
     const saved = getSavedPosition(id);
     return preview?.id === id ? { ...saved, dx: preview.dx, dy: preview.dy } : saved;
   };
@@ -59,26 +69,33 @@ export const ObjectEditor = forwardRef<ObjectEditorHandle, Props>(function Objec
   };
   const finishDrag = (id: string, dx: number, dy: number, valid: boolean) => {
     setPreview(null);
-    const next = positions.map((p) => p.id === id ? { ...p, dx, dy } : p);
-    commit(next);
-    if (valid) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    else Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    if (valid) {
+      const next = positions.map((p) => p.id === id ? { ...p, dx, dy } : p);
+      commit(next);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    } else Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
   };
 
   return <View style={StyleSheet.absoluteFill}>
     <Svg pointerEvents="none" width={width} height={height} style={StyleSheet.absoluteFill}>
       <SvgImage href={{ uri: photo.uri }} x={0} y={0} width={width} height={height} preserveAspectRatio="none" />
       {objects.map((object) => <Polygon key={`fill-${object.id}`} points={pointsString(object.polygon, width, height)} fill={object.fillColor} />)}
+      {blockedGridRuns.map((run) => <Rect key={`blocked-${run.row}-${run.firstColumn}`} x={run.firstColumn * CELL_SIDE / TABLE_LENGTH * width} y={run.row * CELL_SIDE / TABLE_WIDTH * height} width={(run.lastColumn - run.firstColumn + 1) * CELL_SIDE / TABLE_LENGTH * width} height={CELL_SIDE / TABLE_WIDTH * height} fill="rgba(255,69,58,0.40)" />)}
       <Defs>
         <ClipPath id="table-boundary-clip"><Polygon points={boundaryPoints} /></ClipPath>
         {objects.map((object) => { const p = getPosition(object.id); return <ClipPath id={`clip-${object.id}`} key={object.id}><Polygon points={pointsString(movedPolygon(object, p.dx, p.dy), width, height)} /></ClipPath>; })}
       </Defs>
       {objects.map((object) => { const p = getPosition(object.id); return <SvgImage key={`image-${object.id}`} href={{ uri: photo.uri }} x={p.dx * width} y={p.dy * height} width={width} height={height} preserveAspectRatio="none" clipPath={`url(#clip-${object.id})`} />; })}
       {gridLines.map((line, index) => <Line key={`grid-${index}`} x1={line.start.x * width} y1={line.start.y * height} x2={line.end.x * width} y2={line.end.y * height} stroke="rgba(255,255,255,0.42)" strokeWidth={1} clipPath="url(#table-boundary-clip)" />)}
+      {plannedRoute?.status === 'found' && <>
+        <Polyline points={cmPointsString(plannedRoute.approach, width, height)} fill="none" stroke="#5CADFF" strokeWidth={3} strokeDasharray="6 4" />
+        <Polyline points={cmPointsString(plannedRoute.robot, width, height)} fill="none" stroke="#5CADFF" strokeWidth={3} />
+        <Polyline points={cmPointsString(plannedRoute.object, width, height)} fill="none" stroke="#FFD60A" strokeWidth={4} />
+      </>}
       {objects.map((object) => {
         const position = getPosition(object.id);
-        if (Math.abs(position.dx) + Math.abs(position.dy) < 0.0005) return null;
-        const origin = polygonCentroid(object.polygon);
+        if (Math.abs(position.dx) + Math.abs(position.dy) < 0.0005 || (readOnly && completedObjectIds.includes(object.id)) || (plannedRoute?.status === 'found' && object.id === selectedObjectId)) return null;
+        const origin = object.centroid;
         return <AnimatedLine key={`movement-${object.id}`} x1={origin.x * width} y1={origin.y * height} x2={(origin.x + position.dx) * width} y2={(origin.y + position.dy) * height} stroke="#FFFFFF" strokeWidth={3} strokeDasharray="8 6" strokeDashoffset={dashOffset} />;
       })}
       {objects.map((object) => {
@@ -87,15 +104,22 @@ export const ObjectEditor = forwardRef<ObjectEditorHandle, Props>(function Objec
         const valid = active ? preview.valid : isValid(object.id, position.dx, position.dy);
         return <Polygon key={`outline-${object.id}`} points={pointsString(movedPolygon(object, position.dx, position.dy), width, height)} fill={valid ? (active ? 'rgba(48,209,88,0.13)' : 'rgba(10,132,255,0.07)') : 'rgba(255,69,58,0.18)'} stroke={valid ? (active ? '#30D158' : object.color) : '#FF453A'} strokeWidth={active || !valid ? 3 : 2} />;
       })}
+      {selectedObjectId && objects.filter((object) => object.id === selectedObjectId).map((object) => {
+        const position = getPosition(object.id);
+        return <Fragment key={object.id}>
+          <Polygon points={pointsString(object.polygon, width, height)} fill="none" stroke="#FFD60A" strokeWidth={4} />
+          <Polygon points={pointsString(movedPolygon(object, position.dx, position.dy), width, height)} fill="none" stroke="#FFD60A" strokeWidth={4} />
+        </Fragment>;
+      })}
       {objects.map((object) => {
         const position = getPosition(object.id);
-        const centroid = polygonCentroid(object.polygon);
+        const centroid = object.centroid;
         return <Circle key={`centroid-${object.id}`} cx={(centroid.x + position.dx) * width} cy={(centroid.y + position.dy) * height} r={5} fill={object.color} stroke="#FFFFFF" strokeWidth={2} />;
       })}
       <Polygon points={boundaryPoints} fill="none" stroke="rgba(0,0,0,0.5)" strokeWidth={4} />
       <Polygon points={boundaryPoints} fill="none" stroke="#FFFFFF" strokeWidth={2} />
     </Svg>
-    {objects.map((object) => <DragTarget key={object.id} object={object} position={getSavedPosition(object.id)} width={width} height={height}
+    {!readOnly && objects.map((object) => <DragTarget key={object.id} object={object} position={getSavedPosition(object.id)} width={width} height={height}
       onStart={() => Haptics.selectionAsync()}
       onMove={(dx, dy) => setPreview({ id: object.id, dx, dy, valid: isValid(object.id, dx, dy) })}
       onEnd={(dx, dy) => finishDrag(object.id, dx, dy, isValid(object.id, dx, dy))} />)}
@@ -122,36 +146,25 @@ function DragTarget({ object, position, width, height, onStart, onMove, onEnd }:
 }
 
 function pointsString(points: Point[], width: number, height: number) { return points.map((p) => `${p.x * width},${p.y * height}`).join(' '); }
+function cmPointsString(points: Point[], width: number, height: number) { return points.map((p) => `${p.x / TABLE_LENGTH * width},${p.y / TABLE_WIDTH * height}`).join(' '); }
 function polygonBounds(points: Point[]) { return points.reduce((b, p) => ({ minX: Math.min(b.minX, p.x), minY: Math.min(b.minY, p.y), maxX: Math.max(b.maxX, p.x), maxY: Math.max(b.maxY, p.y) }), { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity }); }
 
-function boundaryGridLines(boundary: RectBoundary, aspect: number) {
+function boundaryGridLines(boundary: RectBoundary, aspect: number, horizontalCm: number, verticalCm: number) {
   const lines: { start: Point; end: Point }[] = [];
+  if (CELL_SIDE <= 0 || horizontalCm <= 0 || verticalCm <= 0) return lines;
   const transform = (x: number, y: number): Point => {
     const c = Math.cos(boundary.rotation), s = Math.sin(boundary.rotation);
     return { x: boundary.cx + x * c - y * s, y: boundary.cy + (x * s + y * c) / aspect };
   };
   const halfWidth = boundary.width / 2;
   const halfHeight = boundary.height * aspect / 2;
-  for (let index = 1; index < 10; index++) {
-    const x = -halfWidth + boundary.width * index / 10;
-    const y = -halfHeight + boundary.height * aspect * index / 10;
+  for (let positionCm = CELL_SIDE; positionCm < horizontalCm; positionCm += CELL_SIDE) {
+    const x = -halfWidth + boundary.width * positionCm / horizontalCm;
     lines.push({ start: transform(x, -halfHeight), end: transform(x, halfHeight) });
+  }
+  for (let positionCm = CELL_SIDE; positionCm < verticalCm; positionCm += CELL_SIDE) {
+    const y = -halfHeight + boundary.height * aspect * positionCm / verticalCm;
     lines.push({ start: transform(-halfWidth, y), end: transform(halfWidth, y) });
   }
   return lines;
-}
-
-function polygonCentroid(points: Point[]): Point {
-  let crossSum = 0, xSum = 0, ySum = 0;
-  for (let index = 0; index < points.length; index++) {
-    const point = points[index], next = points[(index + 1) % points.length];
-    const cross = point.x * next.y - next.x * point.y;
-    crossSum += cross;
-    xSum += (point.x + next.x) * cross;
-    ySum += (point.y + next.y) * cross;
-  }
-  if (Math.abs(crossSum) < Number.EPSILON) {
-    return points.reduce((sum, point) => ({ x: sum.x + point.x / points.length, y: sum.y + point.y / points.length }), { x: 0, y: 0 });
-  }
-  return { x: xSum / (3 * crossSum), y: ySum / (3 * crossSum) };
 }

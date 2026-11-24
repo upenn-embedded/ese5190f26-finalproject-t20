@@ -1,14 +1,14 @@
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import { toByteArray } from 'base64-js';
 import { decode } from 'jpeg-js';
-import { convexHull, pointInBoundary } from '../geometry';
+import { convexHull, pointInBoundary, polygonCentroid } from '../geometry';
 import { DetectedObject, Photo, Point, RectBoundary } from '../types';
 
 const MAX_SIDE = 1600;
 const MAX_OBJECTS = 24;
 const OBJECT_COLORS = ['#0A84FF', '#30D158', '#FF9F0A', '#BF5AF2', '#64D2FF', '#FF375F'];
 
-type Candidate = { area: number; bounds: Bounds; polygon: Point[]; confidence: number };
+type Candidate = { area: number; bounds: Bounds; polygon: Point[]; centroid: Point; confidence: number };
 type Bounds = { minX: number; minY: number; maxX: number; maxY: number };
 type RoboflowPoint = { x: number; y: number };
 type RoboflowPrediction = { confidence?: number; points?: RoboflowPoint[] };
@@ -69,6 +69,7 @@ export async function detectObjects(photo: Photo, boundary: RectBoundary): Promi
   return candidates.map((candidate, index) => ({
     id: `object-${index + 1}`,
     polygon: candidate.polygon,
+    centroid: candidate.centroid,
     color: OBJECT_COLORS[index % OBJECT_COLORS.length],
     fillColor: `rgb(${tableColor[0]},${tableColor[1]},${tableColor[2]})`,
   }));
@@ -82,9 +83,7 @@ function polygonCandidate(prediction: RoboflowPrediction, width: number, height:
     x: coordinatesAreNormalized ? point.x : point.x / width,
     y: coordinatesAreNormalized ? point.y : point.y / height,
   }));
-  const center = points.reduce((sum, point) => ({ x: sum.x + point.x, y: sum.y + point.y }), { x: 0, y: 0 });
-  center.x /= points.length;
-  center.y /= points.length;
+  const center = polygonCentroid(points);
   if (!pointInBoundary(center, boundary, 0.004, aspect)) return null;
 
   const polygon = convexHull(points);
@@ -92,7 +91,7 @@ function polygonCandidate(prediction: RoboflowPrediction, width: number, height:
   const area = polygonArea(polygon);
   const tableArea = boundary.width * boundary.height;
   if (area < tableArea * 0.0001 || area > tableArea * 0.8) return null;
-  return { area, polygon, bounds: polygonBounds(polygon), confidence: prediction.confidence ?? 0.5 };
+  return { area, polygon, centroid: center, bounds: polygonBounds(polygon), confidence: prediction.confidence ?? 0.5 };
 }
 
 function findPredictionGroups(value: unknown): PredictionGroup[] {
