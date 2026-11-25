@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <debug_uart/debug_uart.h>
 #include <stdlib.h>
+#include <constants.h>
 
 //DRIVERS
 #define RIGHT_ENABLE_PIN PIN3_bm
@@ -54,30 +55,40 @@ void init_motor_driver()
     TCA1.SPLIT.CTRLA = TCA_SPLIT_ENABLE_bm;
 }
 
-void set_left_motor_speed(uint8_t speed, uint8_t direction)
+void set_left_motor_duty(uint8_t speed, uint8_t direction)
 {
     TCA1.SPLIT.LCMP2 = abs(speed);
     
-    if(direction == 0){ //anticlockwise
+    if(direction == 0){ //TODO: Check direction
         PORTC.OUTSET = LEFT_YELLOW_DRIVER_PIN; 
         PORTC.OUTCLR = LEFT_GREEN_DRIVER_PIN;
-    }else{          //clockwise
+    }else{     
         PORTC.OUTSET = LEFT_GREEN_DRIVER_PIN;
         PORTC.OUTCLR = LEFT_YELLOW_DRIVER_PIN;
     }
 }
 
-void set_right_motor_speed(uint8_t speed, uint8_t direction)
+void set_right_motor_duty(uint8_t speed, uint8_t direction)
 {
     TCA1.SPLIT.HCMP0 = speed;
 
-    if(direction == 0){ //anticlockwise
+    if(direction == 0){ //TODO: Check direction
         PORTC.OUTSET = RIGHT_YELLOW_DRIVER_PIN;
         PORTC.OUTCLR = RIGHT_GREEN_DRIVER_PIN;
-    }else{          //clockwise
+    }else{         
         PORTC.OUTSET = RIGHT_GREEN_DRIVER_PIN;
         PORTC.OUTCLR = RIGHT_YELLOW_DRIVER_PIN;
     }
+}
+
+void set_left_motor_speed(double speed){
+    uint8_t compare = floor((speed / WHEEL_TOP_SPEED_CM_S) * 255);
+    set_left_motor_duty(compare, speed < 0); //TODO: Check condition
+}
+
+void set_right_motor_speed(double speed){
+    uint8_t compare = floor((speed / WHEEL_TOP_SPEED_CM_S) * 255);
+    set_right_motor_duty(compare, speed < 0); //TODO: Check condition
 }
 
 void init_motor_encoder()

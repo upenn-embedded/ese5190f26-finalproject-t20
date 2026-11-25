@@ -8,7 +8,7 @@
 #define PARITY	0
 #define STOP_BITS	1
 #define FLOW_CONTROL	0
-#define UART_RX_PIN PIN1_bm
+#define UART_RX_PIN PIN5_bm
 
 void initialise_UART(void);
 uint8_t uart_receive(void);

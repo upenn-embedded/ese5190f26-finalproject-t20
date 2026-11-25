@@ -6,8 +6,13 @@
 #include <HTTPClient.h>
 #include <WiFi.h>
 #include <esp_wifi.h>
-#include <utility>
 #include <chrono>
+#include <cstring>
+#include <cmath>
+#include <cfloat>
+#include <cJSON.h>
+
+static_assert(sizeof(float) == 4, "UART heading requires a 32-bit float");
 
 
 #define UART_BAUD 115200
@@ -18,6 +23,72 @@ const char *password = "penn1740wifi";
 WebServer server(80);
 
 const int led = 13;
+const int maxWaypoints = 500;
+
+void writeFloat32(float value) {
+  uint32_t bits;
+  std::memcpy(&bits, &value, sizeof(bits));
+  for (uint8_t byte = 0; byte < 4; byte++) {
+    Serial1.write(static_cast<uint8_t>(bits >> (8 * byte)));
+  }
+}
+
+void handleWaypoints() {
+  const String body = server.arg("plain");
+  cJSON *document = cJSON_ParseWithLength(body.c_str(), body.length());
+  const cJSON *points = document ? cJSON_GetObjectItemCaseSensitive(document, "points") : nullptr;
+  if (!cJSON_IsArray(points)) {
+    cJSON_Delete(document);
+    server.send(400, "text/plain", "Expected a JSON object with a points array.");
+    return;
+  }
+
+  const int count = cJSON_GetArraySize(points);
+  if (count < 1 || count > maxWaypoints) {
+    cJSON_Delete(document);
+    server.send(400, "text/plain", "Point count must be between 1 and 500.");
+    return;
+  }
+
+  for (const cJSON *point = points->child; point; point = point->next) {
+    const cJSON *x = cJSON_GetObjectItemCaseSensitive(point, "xCm");
+    const cJSON *y = cJSON_GetObjectItemCaseSensitive(point, "yCm");
+    const cJSON *heading = cJSON_GetObjectItemCaseSensitive(point, "headingRad");
+    const cJSON *type = cJSON_GetObjectItemCaseSensitive(point, "type");
+    if (!cJSON_IsNumber(x) || !cJSON_IsNumber(y) || !cJSON_IsNumber(heading) || !cJSON_IsNumber(type) ||
+        !std::isfinite(x->valuedouble) || !std::isfinite(y->valuedouble) || !std::isfinite(heading->valuedouble) ||
+        std::fabs(x->valuedouble) > FLT_MAX || std::fabs(y->valuedouble) > FLT_MAX || std::fabs(heading->valuedouble) > FLT_MAX ||
+        type->valuedouble < 0 || type->valuedouble > 2 || type->valuedouble != static_cast<int>(type->valuedouble)) {
+      cJSON_Delete(document);
+      server.send(400, "text/plain", "Each point needs finite xCm, yCm, headingRad, and type 0, 1, or 2.");
+      return;
+    }
+  }
+
+  Serial1.write(static_cast<uint8_t>(count));
+  Serial1.write(static_cast<uint8_t>(count >> 8));
+  for (const cJSON *point = points->child; point; point = point->next) {
+    writeFloat32(static_cast<float>(cJSON_GetObjectItemCaseSensitive(point, "xCm")->valuedouble));
+    writeFloat32(static_cast<float>(cJSON_GetObjectItemCaseSensitive(point, "yCm")->valuedouble));
+    writeFloat32(static_cast<float>(cJSON_GetObjectItemCaseSensitive(point, "headingRad")->valuedouble));
+    Serial1.write(static_cast<uint8_t>(cJSON_GetObjectItemCaseSensitive(point, "type")->valueint));
+  }
+  Serial1.flush();
+  server.send(200, "application/json", String("{\"forwarded\":") + count + "}");
+
+  const char *typeNames[] = {"PATH", "OBJECT", "DESTINATION"};
+  Serial.printf("Received %d waypoints:\n", count);
+  int index = 0;
+  for (const cJSON *point = points->child; point; point = point->next, index++) {
+    const double xCm = cJSON_GetObjectItemCaseSensitive(point, "xCm")->valuedouble;
+    const double yCm = cJSON_GetObjectItemCaseSensitive(point, "yCm")->valuedouble;
+    const double headingRad = cJSON_GetObjectItemCaseSensitive(point, "headingRad")->valuedouble;
+    const int type = cJSON_GetObjectItemCaseSensitive(point, "type")->valueint;
+    Serial.printf("%d: x=%.6f cm, y=%.6f cm, heading=%.6f rad, type=%s\n",
+                  index + 1, xCm, yCm, headingRad, typeNames[type]);
+  }
+  cJSON_Delete(document);
+}
 
 void handleRoot() {
   digitalWrite(led, 1);
@@ -158,11 +229,18 @@ void setup(void) {
   }
 
   server.on("/", handleRoot);
+  server.on("/waypoints", HTTP_POST, handleWaypoints);
 
   server.on("/transmit", []() {
-    std::pair<uint8_t, uint8_t> coords[] = {
-      {1,2},
-      {3,4}
+    struct PointToSend {
+      float xCm;
+      float yCm;
+      float headingRad;
+      CoordType type;
+    };
+    const PointToSend coords[] = {
+      {1.0f, 2.0f, 0.0f, PATH},
+      {3.0f, 4.0f, 1.5707963f, PATH}
     };
 
     auto start = std::chrono::high_resolution_clock::now();
@@ -170,10 +248,11 @@ void setup(void) {
     Serial1.write(static_cast<uint8_t>(length));
     Serial1.write(static_cast<uint8_t>(length >> 8));
 
-    for(auto coord: coords){
-      Serial1.write(coord.first);
-      Serial1.write(coord.second);
-      Serial1.write(static_cast<uint8_t>(PATH));
+    for (const auto &coord : coords) {
+      writeFloat32(coord.xCm);
+      writeFloat32(coord.yCm);
+      writeFloat32(coord.headingRad);
+      Serial1.write(static_cast<uint8_t>(coord.type));
     }
     Serial1.flush();
 

@@ -40,6 +40,9 @@ The system contains three clearly separated parts: (1) a phone browser for uploa
 
 *Figure 1. System block diagram. Every arrow has a two-line label. Blue arrows carry data, and their labels give the protocol followed by its rate or trigger. Orange arrows carry power, and their labels give the supply voltage followed by the maximum current we budget for that branch. Sensor and control code runs on the AVR. The ESP32-C3 forwards communications only.*
 
+The [AVR128DB48 pin diagram](firmware/PINOUT.md) maps the firmware's assigned
+MCU pins to the encoder wires, motor driver inputs, and USB serial bridge.
+
 **Power.** A USB-C power bank feeds a USB-C PD sink that is fixed at 5 V. The manual allows power banks, while raw Li-ion and LiPo cells would need a safety exception. The 5 V rail supplies the motor driver, the IR sensor and the Wi-Fi module directly. A 3.3 V LDO rated for at least 500 mA supplies the MCU, the display, the motor driver logic and the remaining sensors. Every load in the table below has a power arrow in Figure 1 that shows the same voltage and current.
 
 | Load                          | Rail  | Max current (budget) | Notes |

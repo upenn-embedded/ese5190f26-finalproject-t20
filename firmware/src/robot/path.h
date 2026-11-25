@@ -11,8 +11,9 @@ typedef enum CoordType{
 } CoordType;
 
 typedef struct PathPoint{
-    uint8_t x;
-    uint8_t y;
+    float xCm;
+    float yCm;
+    float headingRad;
     CoordType coordType;
 } PathPoint;
 
