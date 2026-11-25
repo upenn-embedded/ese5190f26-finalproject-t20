@@ -315,31 +315,35 @@ In the live demo, we showed the app turning a photo of the table into a grid, re
 
 ### System and hardware implementation
 
-The demo system has three parts. The phone app takes the photo, finds the objects and plans the route. A Feather ESP32-S3 then receives this route over Wi-Fi and forwards it over UART to the AVR128DB48 on the Curiosity Nano, which stores it and also contains our motor, encoder and odometry code.
+The demo system has three parts. The phone app takes the photo, finds the objects and plans the route. A Feather ESP32-S3 then receives this route over Wi-Fi and forwards it over UART to the AVR128DB48 on the Curiosity Nano, which stores it and also contains our motor, encoder and odometry code. Figure 4 shows how these parts connect.
+
+![System block diagram of the MVP demo](images/mvp-block-diagram.png)
+
+*Figure 4. System block diagram of the MVP demo. The dashed box shows the parts on the robot. Power wiring is not shown.*
 
 On the AVR, TCA1 runs in split mode to generate the two motor PWM signals on PB2 and PB3, while PC0 to PC3 set the motor directions. Each encoder triggers an interrupt on both edges of one channel and reads the other channel to find the direction, which gives 2800 counts per wheel revolution. The ESP32 sends its data to USART2 on PF5 at 115200 baud, and USART3 prints debug output over USB.
 
-All of the motors on the chassis have been connected, and the current state of the hardware is shown in Figure 4.
+All of the motors on the chassis have been connected, and the current state of the hardware is shown in Figure 5.
 
 ![Top view of the robot hardware](images/mvp-hardware.jpg)
 
-*Figure 4. Top view of the robot. The chassis carries two drive wheels, the motor driver board, battery holders and a breadboard with the AVR128DB48 Curiosity Nano at the top and the Feather ESP32-S3 at the bottom.*
+*Figure 5. Top view of the robot. The chassis carries two drive wheels, the motor driver board, battery holders and a breadboard with the AVR128DB48 Curiosity Nano at the top and the Feather ESP32-S3 at the bottom.*
 
 Our build differs from the proposal in four main ways. We used an ESP32-S3- MINI-1 instead of an ESP32-C3, and the demo app plans on a 60 x 60 cm area instead of the 1016 x 762 mm mat. Route planning has also moved from the AVR to the phone. The app now plans pushes that keep the object against the blade through turns, while the proposal used up to two straight pushes.
 
 ### Signal checks
 
-We used a logic analyzer to check the signals on the robot, and Figure 5 shows the route data coming from the ESP32.
+We used a logic analyzer to check the signals on the robot, and Figure 6 shows the route data coming from the ESP32.
 
 ![Logic analyzer capture of the route on the UART line](images/mvp-uart-capture.png)
 
-*Figure 5. Route data on the UART line from the ESP32 while we repeatedly sent it the app's 28 point route. The highlighted pulse is two bits long and measures 17.36 µs, so one bit lasts 8.68 µs, which matches 115200 baud. All 213 bits between the first and last edges in view match the 366 byte route packet. These bits cover about 6% of the packet and do not show whether the AVR decoded it.*
+*Figure 6. Route data on the UART line from the ESP32 while we repeatedly sent it the app's 28 point route. The highlighted pulse is two bits long and measures 17.36 µs, so one bit lasts 8.68 µs, which matches 115200 baud. All 213 bits between the first and last edges in view match the 366 byte route packet. These bits cover about 6% of the packet and do not show whether the AVR decoded it.*
 
-Figure 6 shows a second capture that was taken while the motors were running and matches the motor PWM at full duty.
+Figure 7 shows a second capture that was taken while the motors were running and matches the motor PWM at full duty.
 
 ![Logic analyzer capture of the motor PWM at full duty](images/mvp-pwm-capture.png)
 
-*Figure 6. Signal matching the motor PWM at full duty, captured with the motors running. The line stays high except for a narrow dip in every period, and the 40 dips in view are spaced evenly at about 64.05 µs. That is within about 0.1% of the 64.0 µs period we expect from TCA1 (256 counts at 4 MHz). The highlighted high time of 63.80 µs is 255 of 256 counts, which is the duty set by the firmware. Together, the 40 lines fit a dip of about 0.21 to 0.28 µs, which agrees with one count of 250 ns. The low section after the highlighted pulse is only about 20 ns, so the readout shows a duty of 99.97% instead of the expected 99.6%. This suggests that some dips are not clean, and we still need a closer capture of their shape.*
+*Figure 7. Signal matching the motor PWM at full duty, captured with the motors running. The line stays high except for a narrow dip in every period, and the 40 dips in view are spaced evenly at about 64.05 µs. That is within about 0.1% of the 64.0 µs period we expect from TCA1 (256 counts at 4 MHz). The highlighted high time of 63.80 µs is 255 of 256 counts, which is the duty set by the firmware. Together, the 40 lines fit a dip of about 0.21 to 0.28 µs, which agrees with one count of 250 ns. The low section after the highlighted pulse is only about 20 ns, so the readout shows a duty of 99.97% instead of the expected 99.6%. This suggests that some dips are not clean, and we still need a closer capture of their shape.*
 
 ### Firmware and application logic
 
@@ -385,13 +389,13 @@ The table below lists the requirements that we have partly checked or plan to ch
 | HRS-10 | Planned next. We will lift the wheels and measure both motor voltages through ten power cycles and ten resets.                                   |
 | HRS-13 | Planned next. Once the blade is on, we will weigh the fully assembled robot and compare it with the 1.0 kg limit.                                |
 
-We also ran some early motor and drive tests on the robot in Figure 4.
+We also ran some early motor and drive tests on the robot in Figure 5.
 
-For the motor tests, we connected the motors and looked at the PWM with the logic analyzer. Figure 6 shows a period of about 64.05 µs, or 15.6 kHz, which matches the 64.0 µs period set by the firmware. One pulse that we measured was high for 63.80 µs, or 255 of 256 counts, which matches full duty. We still need a closer capture of the dip to check its shape, as well as captures at lower duty.
+For the motor tests, we connected the motors and looked at the PWM with the logic analyzer. Figure 7 shows a period of about 64.05 µs, or 15.6 kHz, which matches the 64.0 µs period set by the firmware. One pulse that we measured was high for 63.80 µs, or 255 of 256 counts, which matches full duty. We still need a closer capture of the dip to check its shape, as well as captures at lower duty.
 
 In the drive tests, the robot moved on the ground and followed a path. We measured a drive speed of 0.15 m/s from five runs over a distance of 1 m, using a stopwatch for the time and a ruler for the length. This is above the 100 mm/s required by HRS-01. The formal trial times five passes over 500 mm from video at full duty, so these runs only check the requirement in part. HRS-02 and HRS-04 have to wait until the blade is printed.
 
-We also measured the UART line between the ESP32 and the AVR. Figure 5 shows that one bit lasts 8.68 µs, which matches the 115200 baud rate we set. This is only a first check of the link and does not replace the 100 packet test in HRS-08.
+We also measured the UART line between the ESP32 and the AVR. Figure 6 shows that one bit lasts 8.68 µs, which matches the 115200 baud rate we set. This is only a first check of the link and does not replace the 100 packet test in HRS-08.
 
 ### Remaining work
 
@@ -401,7 +405,7 @@ The route upload is missing a checksum and a reply from the AVR. The app still h
 
 ### Riskiest part and how we will reduce the risk
 
-The riskiest part is balancing the weight of the robot. The battery holders, motor driver, breadboard and both controller boards all sit on one chassis with two drive wheels, as shown in Figure 4, and the front blade will add more weight once it is printed. If the weight is not spread evenly, the robot could tilt, lose traction on one wheel or drift off a straight line, which would also affect the push.
+The riskiest part is balancing the weight of the robot. The battery holders, motor driver, breadboard and both controller boards all sit on one chassis with two drive wheels, as shown in Figure 5, and the front blade will add more weight once it is printed. If the weight is not spread evenly, the robot could tilt, lose traction on one wheel or drift off a straight line, which would also affect the push.
 
 To reduce this risk, we have decided to use higher torque motors and wider wheels. The wider wheels should make the robot more stable and grip the surface better, while the higher torque should help it move its full weight and push an object. Once these parts and the blade are fitted, we will adjust where the heavier parts sit and then check straight drives and turns before trying a push.
 

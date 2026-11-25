@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1560 800" width="1560" height="800" font-family="Arial, Helvetica, sans-serif" font-size="20">
+<defs>
+<marker id="a" markerWidth="12" markerHeight="10" refX="11" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L12,5 L0,10 Z"/></marker>
+</defs>
+<rect width="1560" height="800" fill="#fff"/>
+<rect x="430" y="260" width="1100" height="510" fill="none" stroke="#000" stroke-width="1.5" stroke-dasharray="8 6"/>
+<text x="446" y="290" font-weight="bold">Robot</text>
+<g fill="#fff" stroke="#000" stroke-width="2">
+<rect x="40" y="50" width="240" height="110"/>
+<rect x="40" y="330" width="240" height="130"/>
+<rect x="460" y="330" width="230" height="130"/>
+<rect x="850" y="330" width="260" height="130"/>
+<rect x="1270" y="330" width="230" height="130"/>
+<rect x="1270" y="610" width="230" height="120"/>
+<rect x="850" y="610" width="260" height="120"/>
+<rect x="850" y="50" width="260" height="110"/>
+</g>
+<g text-anchor="middle">
+<text x="160" y="100" font-weight="bold">SAM 3 (hosted)</text>
+<text x="160" y="128">finds the objects</text>
+<text x="160" y="378" font-weight="bold">Phone app</text>
+<text x="160" y="406">photo, targets</text>
+<text x="160" y="432">and route planning</text>
+<text x="575" y="390" font-weight="bold">Feather ESP32-S3</text>
+<text x="575" y="418">forwards the route</text>
+<text x="980" y="378" font-weight="bold">AVR128DB48</text>
+<text x="980" y="406">stores the route,</text>
+<text x="980" y="432">motor and encoder code</text>
+<text x="1385" y="390" font-weight="bold">Motor driver</text>
+<text x="1385" y="418">dual H bridge</text>
+<text x="1385" y="665" font-weight="bold">2 gearmotors</text>
+<text x="1385" y="693">drive wheels</text>
+<text x="980" y="665" font-weight="bold">2 wheel encoders</text>
+<text x="980" y="693">2800 counts per rev</text>
+<text x="980" y="100" font-weight="bold">Laptop</text>
+<text x="980" y="128">debug output</text>
+</g>
+<g fill="none" stroke="#000" stroke-width="2" marker-end="url(#a)">
+<path d="M160,330 L160,160" marker-start="url(#a)"/>
+<path d="M280,395 L460,395"/>
+<path d="M690,395 L850,395"/>
+<path d="M980,330 L980,160"/>
+<path d="M1110,395 L1270,395"/>
+<path d="M1385,460 L1385,610"/>
+<path d="M1270,670 L1110,670"/>
+<path d="M980,610 L980,460"/>
+</g>
+<g font-size="18">
+<text x="176" y="238">HTTPS</text>
+<text x="176" y="262">photo, outlines</text>
+<g text-anchor="middle">
+<text x="355" y="383">Wi-Fi HTTP</text>
+<text x="355" y="420">waypoints</text>
+<text x="770" y="383">UART</text>
+<text x="770" y="420">115200 baud</text>
+<text x="1190" y="383">2 PWM</text>
+<text x="1190" y="420">4 direction</text>
+<text x="1190" y="658">shaft</text>
+</g>
+<text x="996" y="208">USB serial</text>
+<text x="996" y="232">115200 baud</text>
+<text x="1401" y="542">motor power</text>
+<text x="996" y="542">A and B channels</text>
+</g>
+</svg>
