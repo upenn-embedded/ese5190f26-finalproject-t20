@@ -319,7 +319,7 @@ The demo system has three parts. The phone app takes the photo, finds the object
 
 ![System block diagram of the MVP demo](images/mvp-block-diagram.png)
 
-*Figure 4. System block diagram of the MVP demo. The dashed box shows the parts on the robot. Power wiring is not shown.*
+*Figure 4. System block diagram of the MVP demo. The dashed box shows the parts on the robot. Supply wiring is not shown.*
 
 On the AVR, TCA1 runs in split mode to generate the two motor PWM signals on PB2 and PB3, while PC0 to PC3 set the motor directions. Each encoder triggers an interrupt on both edges of one channel and reads the other channel to find the direction, which gives 2800 counts per wheel revolution. The ESP32 sends its data to USART2 on PF5 at 115200 baud, and USART3 prints debug output over USB.
 
