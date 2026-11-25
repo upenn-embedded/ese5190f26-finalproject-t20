@@ -2,7 +2,7 @@ import { StatusBar } from 'expo-status-bar';
 import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Image, LayoutChangeEvent, Platform, Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, LayoutChangeEvent, Platform, Pressable, SafeAreaView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { BoundaryEditor } from './src/components/BoundaryEditor';
 import { ObjectEditor, ObjectEditorHandle } from './src/components/ObjectEditor';
 import { ObjectInfoList } from './src/components/ObjectInfoList';
@@ -15,6 +15,7 @@ import { prepareArrangeImage } from './src/image/prepareArrangeImage';
 import { measureObjects } from './src/objectMeasurements';
 import { INITIAL_ROBOT_POSE, planObjectMove, PlannedRoute, RobotWaypoint } from './src/pathPlanning';
 import { objectsAfterMoves } from './src/planningBoard';
+import { buildRobotUpload, esp32Url } from './src/robotUpload';
 import { DetectedObject, ObjectPosition, Photo, RectBoundary, Size } from './src/types';
 
 type Step = 'start' | 'boundary' | 'detecting' | 'arrange' | 'planning';
@@ -33,6 +34,10 @@ export default function App() {
   const [cycleIndex, setCycleIndex] = useState(0);
   const [planningStep, setPlanningStep] = useState<0 | 1 | 2>(0);
   const [autoAdvance, setAutoAdvance] = useState(false);
+  const [espIpAddress, setEspIpAddress] = useState('');
+  const [isSending, setIsSending] = useState(false);
+  const [sendStatus, setSendStatus] = useState<string | null>(null);
+  const sendingRef = useRef(false);
   const [canvas, setCanvas] = useState<Size>({ width: 0, height: 0 });
   const editorRef = useRef<ObjectEditorHandle>(null);
   const [historyState, setHistoryState] = useState({ canUndo: false, canRedo: false });
@@ -50,6 +55,7 @@ export default function App() {
   const plannedRoute = currentCycle?.route ?? null;
   const boardObjects = useMemo(() => objectsAfterMoves(objects, arrangePositions, completedIds), [objects, arrangePositions, completedIds]);
   const remainingObjects = useMemo(() => eligibleObjects.filter((object) => object.id !== selectedObjectId && !completedIds.includes(object.id)), [eligibleObjects, selectedObjectId, completedIds]);
+  const allRoutesFound = eligibleObjects.length > 0 && planningCycles.length === eligibleObjects.length && planningCycles.every((cycle) => cycle.route?.status === 'found');
   const imageFrame = useMemo(() => displayedPhoto && canvas.width > 0 && canvas.height > 0
     ? fitImage(displayedPhoto.width, displayedPhoto.height, canvas.width, canvas.height)
     : null, [displayedPhoto, canvas]);
@@ -180,7 +186,44 @@ export default function App() {
     setCycleIndex(0);
     setPlanningStep(0);
     setAutoAdvance(false);
+    setSendStatus(null);
     setStep('planning');
+  };
+
+  const sendRobotWaypoints = async () => {
+    if (sendingRef.current) return;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const points = buildRobotUpload(planningCycles, eligibleObjects.length);
+      const url = esp32Url(espIpAddress);
+      sendingRef.current = true;
+      setIsSending(true);
+      setSendStatus(null);
+      const controller = new AbortController();
+      timeout = setTimeout(() => controller.abort(), 15000);
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ points }),
+        signal: controller.signal,
+      });
+      if (!response.ok) {
+        const detail = await response.text();
+        throw new Error(detail || `ESP32 returned HTTP ${response.status}.`);
+      }
+      const message = `ESP32 accepted ${points.length} waypoints`;
+      setSendStatus(message);
+      Alert.alert('Sent to ESP32', message);
+    } catch (error) {
+      const message = error instanceof Error && error.name === 'AbortError' ? 'ESP32 did not respond within 15 seconds.'
+        : error instanceof Error ? error.message : 'Could not send the route.';
+      setSendStatus(message);
+      Alert.alert('Send failed', message);
+    } finally {
+      if (timeout) clearTimeout(timeout);
+      sendingRef.current = false;
+      setIsSending(false);
+    }
   };
 
   const onCanvasLayout = (event: LayoutChangeEvent) => setCanvas(event.nativeEvent.layout);
@@ -202,7 +245,7 @@ export default function App() {
   }
 
   return (
-    <View style={styles.editorScreen}>
+    <KeyboardAvoidingView style={styles.editorScreen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <StatusBar style="light" />
       <View style={styles.editorHeader}>
         <Pressable hitSlop={12} onPress={() => setStep(step === 'planning' ? 'arrange' : step === 'arrange' ? 'boundary' : 'start')}><Text style={styles.headerAction}>{step === 'planning' ? 'Back' : step === 'arrange' ? 'Boundary' : 'Cancel'}</Text></Pressable>
@@ -235,6 +278,13 @@ export default function App() {
           <Pressable onPress={() => setAutoAdvance((current) => !current)}><Text style={styles.stepControl}>Auto-advance: {autoAdvance ? 'On' : 'Off'}</Text></Pressable>
           <Pressable disabled={planningStep === 2 && (plannedRoute?.status !== 'found' || !remainingObjects.length)} onPress={advancePlanning}><Text style={[styles.stepControl, planningStep === 2 && (plannedRoute?.status !== 'found' || !remainingObjects.length) && styles.stepControlDisabled]}>Next</Text></Pressable>
         </View>
+        {planningStep === 2 && allRoutesFound && cycleIndex === planningCycles.length - 1 && <View style={styles.sendPanel}>
+          <TextInput accessibilityLabel="ESP32 IP address" placeholder="ESP32 IP address" placeholderTextColor="#777A82" value={espIpAddress} onChangeText={(value) => { setEspIpAddress(value); setSendStatus(null); }} autoCapitalize="none" autoCorrect={false} style={styles.ipInput} />
+          <Pressable disabled={isSending} onPress={sendRobotWaypoints} style={[styles.sendButton, isSending && styles.sendButtonDisabled]}>
+            {isSending ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.sendButtonText}>Send</Text>}
+          </Pressable>
+          {sendStatus && <Text style={styles.sendStatus}>{sendStatus}</Text>}
+        </View>}
       </View>}
       {step === 'arrange' && <ObjectInfoList items={objectMeasurements} />}
       {step === 'arrange' && <View style={styles.toolBar}>
@@ -244,7 +294,7 @@ export default function App() {
         <ToolButton label="Reset" glyph="↺" onPress={() => editorRef.current?.reset()} />
         <ToolButton label="Detect" glyph="◎" onPress={runDetection} />
       </View>}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -288,6 +338,12 @@ const styles = StyleSheet.create({
   stepTitle: { color: '#F4F4F6', fontSize: 15, fontWeight: '600', textAlign: 'center' },
   stepDetail: { color: '#AEB0B6', fontSize: 12, marginTop: 4, textAlign: 'center' },
   stepControls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12 },
+  sendPanel: { marginTop: 16, gap: 8 },
+  ipInput: { minHeight: 44, borderRadius: 9, borderWidth: StyleSheet.hairlineWidth, borderColor: '#55575D', color: '#F4F4F6', paddingHorizontal: 12, fontSize: 15 },
+  sendButton: { minHeight: 44, borderRadius: 9, backgroundColor: '#0A84FF', alignItems: 'center', justifyContent: 'center' },
+  sendButtonDisabled: { opacity: 0.6 },
+  sendButtonText: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
+  sendStatus: { color: '#AEB0B6', fontSize: 12, textAlign: 'center' },
   stepControl: { color: '#5CADFF', fontSize: 14, fontWeight: '600' },
   stepControlDisabled: { color: '#56575C' },
   canvas: { flex: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },

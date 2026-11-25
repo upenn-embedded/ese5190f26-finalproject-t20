@@ -10,7 +10,7 @@ export function WaypointList({ waypoints, captureWaypointIndex }: Props) {
     <ScrollView style={styles.list} showsVerticalScrollIndicator>
       {waypoints.map((waypoint, index) => <View key={index} style={styles.row}>
         <Text style={styles.index}>{index + 1}</Text>
-        <Text style={styles.phase}>{index === captureWaypointIndex ? 'Capture' : index < captureWaypointIndex ? 'Approach' : 'Holding'}</Text>
+        <Text style={styles.phase}>{index === captureWaypointIndex ? 'Capture' : index === waypoints.length - 1 ? 'Release' : index < captureWaypointIndex ? 'Approach' : 'Holding'}</Text>
         <Text style={styles.coordinates}>({waypoint.xCm.toFixed(3)}, {waypoint.yCm.toFixed(3)}, {waypoint.headingRad.toFixed(4)})</Text>
       </View>)}
     </ScrollView>

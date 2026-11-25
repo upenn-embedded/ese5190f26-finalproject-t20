@@ -12,7 +12,11 @@
       "infoPlist": {
         "NSCameraUsageDescription": "Take a photo of your tabletop to arrange its objects.",
         "NSPhotoLibraryUsageDescription": "Choose a tabletop photo to arrange.",
-        "NSPhotoLibraryAddUsageDescription": "Save your arranged tabletop image."
+        "NSPhotoLibraryAddUsageDescription": "Save your arranged tabletop image.",
+        "NSLocalNetworkUsageDescription": "Send planned robot routes to your ESP32 on the local network.",
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true
+        }
       }
     },
     "android": {
@@ -26,6 +30,16 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ]
+    ]
   }
 }
