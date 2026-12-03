@@ -122,6 +122,7 @@ int main(void) {
                 }while(!(speeds.V_l == 0.f && speeds.V_r == 0.f ));
             }
 
+            currentState.currentOp = WAITING;
             
         }else if(currentState.currentOp  == PUSHING){
             //TO BE CONTINUED....
@@ -164,8 +165,12 @@ WheelSpeeds seek_apply_pid(double D_l, double D_r, PathPoint goal, double dt_sec
 
     double dx = goal.xCm - currentState.location.x_cm;
     double dy = goal.yCm - currentState.location.y_cm;
-    double E_distance = hypot(dx, dy);
-    double E_heading = wrap_angle(goal.headingRad - currentState.heading_rad);
+    double E_distance = sqrt(dx * dx + dy * dy);
+    // Steer toward the current bearing until the robot reaches the point;
+    // only then turn to the waypoint's requested final heading.
+    double target_heading = E_distance > LOCATION_TOLERANCE_CM
+        ? atan2(dy, dx) : goal.headingRad;
+    double E_heading = wrap_angle(target_heading - currentState.heading_rad);
 
     if (!initialized || goal.xCm != previous_goal.xCm ||
         goal.yCm != previous_goal.yCm || goal.headingRad != previous_goal.headingRad) {

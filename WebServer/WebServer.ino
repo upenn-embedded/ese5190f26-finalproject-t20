@@ -24,6 +24,13 @@ WebServer server(80);
 const int led = LED_BUILTIN;
 const int maxWaypoints = 500;
 
+void writePacketHeader(uint16_t count) {
+  const uint8_t sync[] = {0xA5, 0x5A, 0xC3, 0x3C};
+  Serial1.write(sync, sizeof(sync));
+  Serial1.write(static_cast<uint8_t>(count));
+  Serial1.write(static_cast<uint8_t>(count >> 8));
+}
+
 void writeFloat32(float value) {
   uint32_t bits;
   std::memcpy(&bits, &value, sizeof(bits));
@@ -64,8 +71,7 @@ void handleWaypoints() {
     }
   }
 
-  Serial1.write(static_cast<uint8_t>(count));
-  Serial1.write(static_cast<uint8_t>(count >> 8));
+  writePacketHeader(static_cast<uint16_t>(count));
   for (const cJSON *point = points->child; point; point = point->next) {
     writeFloat32(static_cast<float>(cJSON_GetObjectItemCaseSensitive(point, "xCm")->valuedouble));
     writeFloat32(static_cast<float>(cJSON_GetObjectItemCaseSensitive(point, "yCm")->valuedouble));
@@ -230,6 +236,19 @@ void setup(void) {
   server.on("/", handleRoot);
   server.on("/waypoints", HTTP_POST, handleWaypoints);
 
+  // One-point motion test from the AVR's assumed (35, 35) cm start pose.
+  server.on("/pid-test", HTTP_GET, []() {
+    writePacketHeader(1);
+    writeFloat32(70.0f);
+    writeFloat32(70.0f);
+    writeFloat32(0.7853982f); // 45 degrees toward (70, 70).
+    Serial1.write(static_cast<uint8_t>(PATH));
+    Serial1.flush();
+
+    Serial.println("PID test waypoint: x=70 cm, y=70 cm, heading=0.7853982 rad, type=PATH");
+    server.send(200, "application/json", "{\"forwarded\":1}");
+  });
+
   server.on("/transmit", []() {
     struct PointToSend {
       float xCm;
@@ -244,8 +263,7 @@ void setup(void) {
 
     auto start = std::chrono::high_resolution_clock::now();
     uint16_t length = sizeof(coords) / sizeof(coords[0]);
-    Serial1.write(static_cast<uint8_t>(length));
-    Serial1.write(static_cast<uint8_t>(length >> 8));
+    writePacketHeader(length);
 
     for (const auto &coord : coords) {
       writeFloat32(coord.xCm);

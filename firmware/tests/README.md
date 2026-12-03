@@ -20,10 +20,12 @@ and `(40400000,40800000,3FC90FDA,type 2)`, then `Packet complete`. The words
 represent `(1,2,0)` and `(3,4,~1.570796)` respectively. This verifies the
 actual little-endian waypoint format,
 not just a text UART echo. The current one-way protocol has no AVR ACK.
+Each UART packet starts with `A5 5A C3 3C`, followed by the two-byte point count.
 Flash the rebuilt `build/uart_protocol.hex` to the AVR before retrying; the
 diagnostic now buffers both points before printing so USB console output cannot
 overflow the 115200-baud receive stream. If a packet fails partway through,
-reset the AVR before the next attempt because this wire format has no sync byte.
+reset the AVR before the next attempt; the marker lets it skip startup noise,
+but an incomplete packet still has no timeout.
 
 For **IMU**, flash `imu.hex`. The LSM6DSOX breakout needs 3.3 V, GND,
 SDA→**PF2**, SCL→**PF3** and I2C pullups. The AVR uses **TWI1** for these pins.

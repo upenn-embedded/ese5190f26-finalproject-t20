@@ -16,6 +16,7 @@ _Static_assert(sizeof(float) == 4, "Protocol requires IEEE-754 float32");
 #define POINT_BYTES 13
 static uint8_t points[DIAGNOSTIC_POINTS][POINT_BYTES];
 static uint8_t receive_error;
+static const uint8_t route_sync[] = {0xA5, 0x5A, 0xC3, 0x3C};
 
 static bool get_byte(uint8_t *value) {
     for (uint32_t ticks = 0; ticks < 100000; ++ticks) {
@@ -38,6 +39,22 @@ static uint32_t float_bits(const uint8_t *bytes) {
            ((uint32_t)bytes[2] << 16) | ((uint32_t)bytes[3] << 24);
 }
 
+static void wait_for_route_sync(void) {
+    uint8_t matched = 0;
+    while (matched < sizeof(route_sync)) {
+        uint8_t byte;
+        if (!get_byte(&byte)) {
+            matched = 0;
+            continue;
+        }
+        if (byte == route_sync[matched]) {
+            matched++;
+        } else {
+            matched = byte == route_sync[0] ? 1 : 0;
+        }
+    }
+}
+
 int main(void) {
     _PROTECTED_WRITE(CLKCTRL.MCLKCTRLB, 0); /* 4 MHz */
     debug_uart_init();
@@ -45,6 +62,7 @@ int main(void) {
     printf("UART protocol test: ESP TX -> AVR PF5, 115200 8N1\n");
     for (;;) {
         receive_error = 0;
+        wait_for_route_sync();
         uint8_t lo, hi;
         if (!get_byte(&lo)) continue;
         if (!get_byte(&hi)) {

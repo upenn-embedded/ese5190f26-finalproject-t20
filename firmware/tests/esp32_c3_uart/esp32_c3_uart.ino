@@ -17,6 +17,8 @@ static void writeFloat32(float value) {
 }
 
 static void sendDiagnosticPacket() {
+  const uint8_t sync[] = {0xA5, 0x5A, 0xC3, 0x3C};
+  Serial1.write(sync, sizeof(sync));
   Serial1.write(uint8_t(2)); // uint16 little endian count
   Serial1.write(uint8_t(0));
   writeFloat32(1.0f);

@@ -9,6 +9,19 @@
 _Static_assert(sizeof(float) == 4, "UART heading requires a 32-bit float");
 
 static PathPoint receivedPath[PATH_CAPACITY];
+static const uint8_t routeSync[] = {0xA5, 0x5A, 0xC3, 0x3C};
+
+static void receiveRouteSync(void) {
+    uint8_t matched = 0;
+    while (matched < sizeof(routeSync)) {
+        uint8_t byte = uart_receive();
+        if (byte == routeSync[matched]) {
+            matched++;
+        } else {
+            matched = byte == routeSync[0] ? 1 : 0;
+        }
+    }
+}
 
 static float receiveFloat32(void) {
     uint32_t bits = 0;
@@ -21,7 +34,7 @@ static float receiveFloat32(void) {
 }
 
 void receivePath(void){
-
+    receiveRouteSync();
     uint16_t num_coords = uart_receive();
     num_coords |= (uint16_t)uart_receive() << 8;
 
