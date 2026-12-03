@@ -3,7 +3,7 @@ import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import { decode } from 'jpeg-js';
 import { Photo, Point, RectBoundary } from '../types';
 
-const MAX_SIDE = 800;
+const MAX_SIDE = 1200;           // small tape pieces need the pixels
 type Marker = Point & { area: number };
 
 // This is the only marker-specific entry point used by the app. A different
@@ -17,19 +17,17 @@ export async function detectTableBoundary(photo: Photo): Promise<RectBoundary | 
   );
   if (!resized.base64) return null;
   const image = decode(toByteArray(resized.base64), { useTArray: true, formatAsRGBA: true });
-  return findYellowMarkerBoundary(image.data, image.width, image.height);
+  return findBlueMarkerBoundary(image.data, image.width, image.height);
 }
 
 // Pixel detection is kept separate from image loading so it can be checked
 // against sample photos and replaced when the physical markers change.
-export function findYellowMarkerBoundary(data: Uint8Array, width: number, height: number): RectBoundary | null {
+export function findBlueMarkerBoundary(data: Uint8Array, width: number, height: number): RectBoundary | null {
   if (width <= 0 || height <= 0 || data.length < width * height * 4) return null;
   const mask = new Uint8Array(width * height);
   for (let index = 0; index < mask.length; index++) {
     const offset = index * 4;
-    const r = data[offset], g = data[offset + 1], b = data[offset + 2];
-    // Yellow tape stays saturated against the white table and brown boxes.
-    if (r > 105 && g > 80 && b < g * 0.58 && r - b > 70 && g > r * 0.6) mask[index] = 1;
+    if (isMarkerBlue(data[offset], data[offset + 1], data[offset + 2])) mask[index] = 1;
   }
 
   const markers = findMarkerPatches(mask, width, height);
@@ -40,7 +38,7 @@ export function findYellowMarkerBoundary(data: Uint8Array, width: number, height
 
 function findMarkerPatches(mask: Uint8Array, width: number, height: number): Marker[] {
   const visited = new Uint8Array(mask.length);
-  const minArea = Math.max(10, width * height * 0.0001);
+  const minArea = Math.max(8, width * height * 0.00003);
   const maxArea = width * height * 0.02;
   const patches: Marker[] = [];
   for (let start = 0; start < mask.length; start++) {
@@ -118,3 +116,12 @@ function rectangleFromCorners([topLeft, topRight, bottomRight, bottomLeft]: Poin
 }
 
 function distance(a: Point, b: Point) { return Math.hypot(a.x - b.x, a.y - b.y); }
+
+/*
+ * Blue painter's tape. Blue must clearly beat both red and green, which keeps
+ * out the gray floor, white or wood tables, shadows and brown boxes. Measured
+ * on a real photo: tape (76, 101, 133) on a floor of (136, 134, 133).
+ */
+export function isMarkerBlue(r: number, g: number, b: number) {
+  return b > 70 && b - r > 35 && b - Math.max(r, g) > 18;
+}

@@ -3,10 +3,11 @@
 export const TABLE_LENGTH = 120;
 export const TABLE_WIDTH = 100;
 
-export const ROBOT_LENGTH = 24;
-export const ROBOT_WIDTH = 21;
+export const ROBOT_LENGTH = 26;
+export const ROBOT_WIDTH = 26;
 
-// The 10 cm square can rotate fully at this start without crossing the table edge.
+// The robot can turn in place at this start without crossing the table edge.
+// Its center starts at (33, 33), which must match ROBOT_CENTROID_START in firmware/src/constants.h.
 export const ROBOT_START_TOP_LEFT_X_CM = 20;
 export const ROBOT_START_TOP_LEFT_Y_CM = 20;
 

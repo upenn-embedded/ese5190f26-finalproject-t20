@@ -272,7 +272,7 @@ export default function App() {
           <ActivityIndicator color="#0A84FF" /><Text style={styles.detectingTitle}>{detectionPhase === 'crop' ? 'Preparing layout' : 'Finding objects'}</Text><Text style={styles.detectingCopy}>{detectionPhase === 'crop' ? 'Straightening selected region…' : 'Analyzing object boundaries…'}</Text>
         </View></View>}
       </View>
-      {step === 'boundary' && <View style={styles.helpBar}><Text style={styles.helpTitle}>Outline the tabletop</Text><Text style={styles.helpCopy}>{markersFound ? 'Yellow markers found. Adjust the handles if needed.' : 'Markers not found. Drag the corners to the yellow tape.'} Use the round handle to rotate.</Text></View>}
+      {step === 'boundary' && <View style={styles.helpBar}><Text style={styles.helpTitle}>Outline the tabletop</Text><Text style={styles.helpCopy}>{markersFound ? 'Blue markers found. Adjust the handles if needed.' : 'Markers not found. Drag the corners to the blue tape.'} Use the round handle to rotate.</Text></View>}
       {step === 'planning' && planningStep === 2 && plannedRoute?.status === 'found' && <WaypointList waypoints={plannedRoute.waypoints} captureWaypointIndex={plannedRoute.captureWaypointIndex} />}
       {step === 'planning' && <View style={styles.stepper}>
         <Text style={styles.stepTitle}>Object {cycleIndex + 1} of {eligibleObjects.length} · Step {planningStep + 1} of 3 · {planningStep === 0 ? 'Select object' : planningStep === 1 ? 'Configuration grid' : 'Find path'}</Text>
