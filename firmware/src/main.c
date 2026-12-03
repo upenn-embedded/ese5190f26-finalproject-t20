@@ -191,7 +191,19 @@ WheelSpeeds seek_apply_pid(double D_l, double D_r, PathPoint goal, double dt_sec
     // alone would make it drive past the waypoint indefinitely.
     double E_forward = dx * cos(travel_heading) + dy * sin(travel_heading);
 
-    bool needs_travel = E_forward > LOCATION_TOLERANCE_CM;
+    if (E_forward <= LOCATION_TOLERANCE_CM && E_distance > LOCATION_TOLERANCE_CM) {
+        // The straight segment has reached the waypoint's projection, but
+        // wheel slip left lateral error. Start one more turn-and-drive segment
+        // instead of continuing past the target or declaring it reached.
+        travel_heading = atan2(dy, dx);
+        E_forward = E_distance;
+        I_distance = 0.0;
+        I_heading = 0.0;
+        E_forward_prev = E_forward;
+        E_heading_prev = wrap_angle(travel_heading - currentState.heading_rad);
+    }
+
+    bool needs_travel = E_distance > LOCATION_TOLERANCE_CM;
     double target_heading = needs_travel ? travel_heading : goal.headingRad;
     double E_heading = wrap_angle(target_heading - currentState.heading_rad);
     double v = 0.0;
@@ -203,11 +215,22 @@ WheelSpeeds seek_apply_pid(double D_l, double D_r, PathPoint goal, double dt_sec
         I_heading += E_heading * dt_seconds;
         double derivative = wrap_angle(E_heading - E_heading_prev) / dt_seconds;
         omega = SEEK_Kp * E_heading + SEEK_Ki * I_heading + SEEK_Kd * derivative;
+        // The proportional command becomes too small to overcome motor
+        // friction near the heading tolerance. Keep both wheels moving until
+        // the turn is complete; this floor is not applied during travel.
+        const double minimum_omega = SEEK_MIN_WHEEL_SPEED_CM_S /
+                                     (WHEEL_CENTER_SPACING_CM / 2.0);
+        if (fabs(omega) < minimum_omega) {
+            omega = copysign(minimum_omega, E_heading);
+        }
     } else if (needs_travel) {
         I_heading = 0.0;
         I_distance += E_forward * dt_seconds;
         double derivative = (E_forward - E_forward_prev) / dt_seconds;
         v = SEEK_Kp * E_forward + SEEK_Ki * I_distance + SEEK_Kd * derivative;
+        if (v < SEEK_MIN_WHEEL_SPEED_CM_S) {
+            v = SEEK_MIN_WHEEL_SPEED_CM_S;
+        }
         // A small correction holds the fixed bearing against wheel mismatch.
         omega = SEEK_Kp * E_heading;
     } else {

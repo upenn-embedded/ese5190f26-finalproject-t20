@@ -337,17 +337,21 @@ void setup(void) {
   server.on("/pose", HTTP_GET, handlePose);
   server.on("/waypoints", HTTP_POST, handleWaypoints);
 
-  // One-point motion test from the AVR's assumed (35, 35) cm start pose.
+  // Two straight segments from the AVR's assumed (35, 35) cm start pose.
   server.on("/pid-test", HTTP_GET, []() {
-    writePacketHeader(1);
-    writeFloat32(70.0f);
-    writeFloat32(70.0f);
-    writeFloat32(0.7853982f); // 45 degrees toward (70, 70).
+    writePacketHeader(2);
+    writeFloat32(83.0f);
+    writeFloat32(35.0f);
+    writeFloat32(0.0f);
+    Serial1.write(static_cast<uint8_t>(PATH));
+    writeFloat32(83.0f);
+    writeFloat32(73.0f);
+    writeFloat32(1.5707963f); // 90 degrees clockwise in the board frame.
     Serial1.write(static_cast<uint8_t>(PATH));
     Serial1.flush();
 
-    Serial.println("PID test waypoint: x=70 cm, y=70 cm, heading=0.7853982 rad, type=PATH");
-    server.send(200, "application/json", "{\"forwarded\":1}");
+    Serial.println("PID test waypoints: (83, 35, 0 rad), (83, 73, 1.5707963 rad)");
+    server.send(200, "application/json", "{\"forwarded\":2,\"headingsRad\":[0,1.5707963]}");
   });
 
   server.on("/transmit", []() {

@@ -20,7 +20,13 @@ The app sends `POST /waypoints` to the ESP32 with JSON `{"points":[{"xCm":7.5,"y
 
 The ESP32 `/transmit` endpoint remains a two-point UART diagnostic using this same 13-byte point format. Use `/waypoints` for the planned route.
 
-For a single-point PID motion test, request `GET /pid-test` on the ESP32. It sends one `PATH` waypoint at `(70, 70)` cm with a 0.7853982 rad heading, based on the AVR's assumed `(35, 35)` cm start pose. The HTTP response confirms only that the UART write was flushed; observe the robot to verify its motion.
+For a two-point PID motion test, request `GET /pid-test` on the ESP32. It sends
+`PATH` waypoints at `(83, 35, 0°)` and `(83, 73, 90°)` in the board frame.
+The headings are encoded as `0` and `1.5707963` radians respectively. The AVR
+drives right to the first point, turns in place to face down, then drives to
+the second point. The HTTP response confirms only that the UART write was
+flushed; observe the robot to verify its motion. Reset the AVR before a fresh
+test if its estimated pose has changed from `(35, 35)` cm.
 
 ## Live pose telemetry
 

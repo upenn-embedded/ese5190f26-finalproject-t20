@@ -4,7 +4,12 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#define INTERRUPTS_PER_WHEEL_ROTATION 2800U  // 14 * 100 * 2
+// Measured with encoder power on: five output-wheel revolutions produced
+// 6154 left and 6041 right A-edge interrupts (1231 and 1208 per turn).
+// Their midpoint is about 1220. The datasheet's 12 counts per motor turn
+// and 34:1 gearbox would imply 816 with our A-both-edges decoding, but that
+// does not match the installed motors.
+#define INTERRUPTS_PER_WHEEL_ROTATION 1220U
 extern volatile int32_t interrupts_since_last_rotation[2];
 
 void init_motor_encoder();

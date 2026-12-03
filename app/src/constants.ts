@@ -3,8 +3,8 @@
 export const TABLE_LENGTH = 120;
 export const TABLE_WIDTH = 100;
 
-export const ROBOT_LENGTH = 30;
-export const ROBOT_WIDTH = 30;
+export const ROBOT_LENGTH = 24;
+export const ROBOT_WIDTH = 21;
 
 // The 10 cm square can rotate fully at this start without crossing the table edge.
 export const ROBOT_START_TOP_LEFT_X_CM = 20;

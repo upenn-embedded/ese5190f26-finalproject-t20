@@ -78,7 +78,7 @@ The 5 V budget adds up to about 1.3 A (0.7 + 0.35 + 0.2 + 0.025 A), so we set th
 
 | Device                    | Signal                       | MCU peripheral                                   | Rate                           |
 | ------------------------- | ---------------------------- | ------------------------------------------------ | ------------------------------ |
-| 2× wheel encoders (A/B)  | Digital quadrature           | Pin-change interrupts, both edges (4× decoding) | Every edge                     |
+| 2× wheel encoders (A/B)  | Digital quadrature           | Interrupt on both A edges, sample B for direction (2× decoding) | Every A edge                     |
 | Sharp GP2Y0A41SK0F        | Analog, about 0.4-2.7 V     | ADC0 12-bit, round-robin ISR                     | 1 kHz sampled, 50 Hz filtered  |
 | Round FSR (blade force)   | Analog                       | RC filter → on-chip op-amp → ADC0              | 1 kHz sampled, 100 Hz filtered |
 | 4× QRE1113 cliff sensors | Analog                       | ADC0 round-robin, threshold checked in the ISR   | 1 kHz each                     |

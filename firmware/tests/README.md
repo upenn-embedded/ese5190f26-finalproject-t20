@@ -45,6 +45,8 @@ one second at 50% duty. It prints signed cumulative encoder counts every
 spins but its count stays zero, inspect its A/B wiring and encoder power.
 The sign depends on motor and encoder wire order; these diagnostics do not
 calibrate forward direction.
+With motors stopped, type `z` to zero the counts, move the robot straight by
+one measured wheel circumference, then type `p` to print both raw counts.
 
 For **wheel top speed**, flash `motor_top_speed.hex`. Both motors start stopped.
 With both wheels lifted, type `l` or `r` to run just that wheel forward at full
@@ -52,8 +54,8 @@ PWM for three seconds. For robot speed on a clear floor, type `b` to run both
 wheels forward at full PWM for two seconds. The program prints encoder ticks
 for each one-second interval after stopping automatically; `s` stops it early.
 Use the later interval after acceleration. With the current 6.5 cm wheel
-diameter and 2800 ticks per revolution, speed in cm/s is
-`ticks_per_second * pi * 6.5 / 2800`. Test at the motor battery voltage you
+diameter and the current measured 1220 interrupts per wheel revolution,
+speed in cm/s is `ticks_per_second * pi * 6.5 / 1220`. Test at the motor battery voltage you
 expect to use. For the floor test, also measure how far the robot actually
 travels: encoder speed can be high if a wheel slips, and the two wheel speeds
 may differ.
