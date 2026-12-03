@@ -20,7 +20,7 @@ int main(void) {
     init_motor_driver();
     stop_motors();
     sei();
-    printf("Motor/encoder test: l/r/b=forward, L/R=reverse, s=stop. 1 s at 25%% PWM.\n");
+    printf("Motor/encoder test: l/r/b=forward, L/R=reverse, s=stop. 1 s at 50%% PWM.\n");
     for (;;) {
         if (!(USART3.STATUS & USART_RXCIF_bm)) continue;
         char cmd = (char)USART3.RXDATAL;
@@ -30,8 +30,8 @@ int main(void) {
             interrupts_since_last_rotation[0] = 0;
             interrupts_since_last_rotation[1] = 0;
         }
-        set_left_motor_duty(cmd == 'l' || cmd == 'b' || cmd == 'L' ? 64 : 0, cmd == 'L');
-        set_right_motor_duty(cmd == 'r' || cmd == 'b' || cmd == 'R' ? 64 : 0, cmd == 'R');
+        set_left_motor_duty(cmd == 'l' || cmd == 'b' || cmd == 'L' ? 128 : 0, cmd == 'L');
+        set_right_motor_duty(cmd == 'r' || cmd == 'b' || cmd == 'R' ? 128 : 0, cmd == 'R');
         printf("Running %c\n", cmd);
         for (uint8_t step = 0; step < 10; ++step) {
             _delay_ms(100);

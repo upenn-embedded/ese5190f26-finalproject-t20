@@ -5,7 +5,7 @@ COMMON = ../src/debug_uart/debug_uart.c
 CFLAGS = -mcpu=AVR128DB48 -mdfp=$(DFP) -I../src -DF_CPU=4000000UL -O1 -Wall
 
 .PHONY: all clean
-all: build/uart_protocol.hex build/imu.hex build/motor_encoder.hex
+all: build/uart_protocol.hex build/imu.hex build/motor_encoder.hex build/motor_top_speed.hex
 
 build:
 	mkdir -p build
@@ -17,6 +17,9 @@ build/imu.elf: imu.c $(COMMON) | build
 	$(XC8) $(CFLAGS) -o $@ $^
 
 build/motor_encoder.elf: motor_encoder.c $(COMMON) ../src/sensors/motor/motor.c | build
+	$(XC8) $(CFLAGS) -o $@ $^ -lm
+
+build/motor_top_speed.elf: motor_top_speed.c $(COMMON) ../src/sensors/motor/motor.c | build
 	$(XC8) $(CFLAGS) -o $@ $^ -lm
 
 build/%.hex: build/%.elf

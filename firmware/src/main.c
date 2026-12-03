@@ -111,11 +111,13 @@ int main(void) {
 
                     double D_l = interrupt_to_distance(left_interrupt_count);
                     double D_r = interrupt_to_distance(right_interrupt_count);
-                    
 
                     speeds = seek_apply_pid(
                         D_l, D_r, currentGoal, elapsed_seconds
                     );
+
+                    set_left_motor_speed(speeds.V_l);
+                    set_right_motor_speed(speeds.V_r);
                     
                 }while(!(speeds.V_l == 0.f && speeds.V_r == 0.f ));
             }

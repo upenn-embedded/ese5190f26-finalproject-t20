@@ -1,7 +1,7 @@
 # DeskDozer component diagnostics
 
 These standalone programs target the **AVR128DB48 Curiosity Nano**. Build with
-`make -C firmware/tests`; the three AVR HEX files appear in
+`make -C firmware/tests`; the four AVR HEX files appear in
 `firmware/tests/build/`. Flash **one at a time** using MPLAB X / PICkit or the
 Curiosity Nano programmer. Each uses the Nano virtual COM port at **115200 8N1**
 for output. Build paths in the Makefile match the XC8 and AVR-Dx pack versions
@@ -38,8 +38,20 @@ driver STBY to 3.3 V, and supply VM from the separate motor battery with a
 common ground. The AVR pins are PWM **PB2/PB3**, direction **PC0/PC1** and
 **PC3/PC2**, left encoder **PA2/PA3**, right encoder **PD0/PD1**. Type `l`,
 `r`, or `b` into the Nano USB serial monitor to run the chosen motor(s) for
-one second at 25% duty. It prints signed cumulative encoder counts every
+one second at 50% duty. It prints signed cumulative encoder counts every
 100 ms and stops automatically. Type `s` to stop between runs. If a wheel
 spins but its count stays zero, inspect its A/B wiring and encoder power.
 The sign depends on motor and encoder wire order; these diagnostics do not
 calibrate forward direction.
+
+For **wheel top speed**, flash `motor_top_speed.hex`. Both motors start stopped.
+With both wheels lifted, type `l` or `r` to run just that wheel forward at full
+PWM for three seconds. For robot speed on a clear floor, type `b` to run both
+wheels forward at full PWM for two seconds. The program prints encoder ticks
+for each one-second interval after stopping automatically; `s` stops it early.
+Use the later interval after acceleration. With the current 6.5 cm wheel
+diameter and 2800 ticks per revolution, speed in cm/s is
+`ticks_per_second * pi * 6.5 / 2800`. Test at the motor battery voltage you
+expect to use. For the floor test, also measure how far the robot actually
+travels: encoder speed can be high if a wheel slips, and the two wheel speeds
+may differ.

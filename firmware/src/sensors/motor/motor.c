@@ -83,13 +83,15 @@ void set_right_motor_duty(uint8_t speed, uint8_t direction)
 }
 
 void set_left_motor_speed(double speed){
-    uint8_t compare = floor((speed / WHEEL_TOP_SPEED_CM_S) * 255);
-    set_left_motor_duty(compare, speed < 0); //TODO: Check condition
+    double duty = fabs(speed) / WHEEL_TOP_SPEED_CM_S * 255.0;
+    if (duty > 255.0) duty = 255.0;
+    set_left_motor_duty((uint8_t)duty, speed < 0);
 }
 
 void set_right_motor_speed(double speed){
-    uint8_t compare = floor((speed / WHEEL_TOP_SPEED_CM_S) * 255);
-    set_right_motor_duty(compare, speed < 0); //TODO: Check condition
+    double duty = fabs(speed) / WHEEL_TOP_SPEED_CM_S * 255.0;
+    if (duty > 255.0) duty = 255.0;
+    set_right_motor_duty((uint8_t)duty, speed < 0);
 }
 
 void init_motor_encoder()
