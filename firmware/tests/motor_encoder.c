@@ -20,18 +20,18 @@ int main(void) {
     init_motor_driver();
     stop_motors();
     sei();
-    printf("Motor/encoder test: l=left, r=right, b=both, s=stop. 1 s at 25%% PWM.\n");
+    printf("Motor/encoder test: l/r/b=forward, L/R=reverse, s=stop. 1 s at 25%% PWM.\n");
     for (;;) {
         if (!(USART3.STATUS & USART_RXCIF_bm)) continue;
         char cmd = (char)USART3.RXDATAL;
         if (cmd == 's') { stop_motors(); printf("Stopped\n"); continue; }
-        if (cmd != 'l' && cmd != 'r' && cmd != 'b') continue;
+        if (cmd != 'l' && cmd != 'r' && cmd != 'b' && cmd != 'L' && cmd != 'R') continue;
         ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
             interrupts_since_last_rotation[0] = 0;
             interrupts_since_last_rotation[1] = 0;
         }
-        set_left_motor_duty(cmd == 'l' || cmd == 'b' ? 64 : 0, 0);
-        set_right_motor_duty(cmd == 'r' || cmd == 'b' ? 64 : 0, 0);
+        set_left_motor_duty(cmd == 'l' || cmd == 'b' || cmd == 'L' ? 64 : 0, cmd == 'L');
+        set_right_motor_duty(cmd == 'r' || cmd == 'b' || cmd == 'R' ? 64 : 0, cmd == 'R');
         printf("Running %c\n", cmd);
         for (uint8_t step = 0; step < 10; ++step) {
             _delay_ms(100);

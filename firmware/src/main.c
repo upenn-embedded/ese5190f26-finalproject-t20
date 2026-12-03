@@ -161,7 +161,7 @@ WheelSpeeds seek_apply_pid(double D_l, double D_r, PathPoint goal, double dt_sec
     if (dt_seconds <= 0.0) return speeds;
 
     double dx = goal.xCm - currentState.location.x_cm;
-    double dy = goal.xCm - currentState.location.y_cm;
+    double dy = goal.yCm - currentState.location.y_cm;
     double E_distance = hypot(dx, dy);
     double E_heading = wrap_angle(goal.headingRad - currentState.heading_rad);
 

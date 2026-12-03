@@ -61,11 +61,11 @@ void set_left_motor_duty(uint8_t speed, uint8_t direction)
     TCA1.SPLIT.LCMP2 = abs(speed);
     
     if(direction == 0){ //TODO: Check direction
-        PORTC.OUTSET = LEFT_YELLOW_DRIVER_PIN; 
-        PORTC.OUTCLR = LEFT_GREEN_DRIVER_PIN;
-    }else{     
         PORTC.OUTSET = LEFT_GREEN_DRIVER_PIN;
         PORTC.OUTCLR = LEFT_YELLOW_DRIVER_PIN;
+    }else{     
+        PORTC.OUTSET = LEFT_YELLOW_DRIVER_PIN; 
+        PORTC.OUTCLR = LEFT_GREEN_DRIVER_PIN;
     }
 }
 
@@ -114,11 +114,9 @@ void init_motor_encoder()
 
 void encoder_interrupt_handler(bool yellow, bool green, uint8_t motor)
 {
-    if(yellow == green){
-       interrupts_since_last_rotation[motor]++; //clockwise
-    }else{
-       interrupts_since_last_rotation[motor]--; //anticlockwise
-    }
+    int8_t delta = yellow == green ? 1 : -1;
+    if (motor == 0) delta = -delta;
+    interrupts_since_last_rotation[motor] += delta;
 }
 
 //measuring right wheel encoding
