@@ -24,6 +24,105 @@ WebServer server(80);
 const int led = LED_BUILTIN;
 const int maxWaypoints = 500;
 
+struct PoseTelemetry {
+  float xCm;
+  float yCm;
+  float headingRad;
+  uint16_t sequence;
+  uint8_t operation;
+  unsigned long receivedAtMs;
+  bool valid;
+};
+
+PoseTelemetry latestPose = {};
+
+void receivePoseTelemetry() {
+  static const uint8_t sync[] = {0xD6, 0x6D, 0x54, 0x01};
+  static uint8_t payload[16];
+  static uint8_t matched = 0;
+  static uint8_t received = 0;
+
+  while (Serial1.available()) {
+    const uint8_t byte = static_cast<uint8_t>(Serial1.read());
+    if (matched < sizeof(sync)) {
+      matched = byte == sync[matched] ? matched + 1 : byte == sync[0] ? 1 : 0;
+      continue;
+    }
+    payload[received++] = byte;
+    if (received < sizeof(payload)) continue;
+    matched = 0;
+    received = 0;
+
+    uint8_t checksum = 0;
+    for (uint8_t i = 0; i < sizeof(payload) - 1; i++) checksum ^= payload[i];
+    if (checksum != payload[sizeof(payload) - 1]) continue;
+
+    const uint16_t sequence = static_cast<uint16_t>(payload[0]) |
+                              static_cast<uint16_t>(payload[1]) << 8;
+    uint32_t bits[3] = {};
+    for (uint8_t field = 0; field < 3; field++) {
+      for (uint8_t i = 0; i < 4; i++) bits[field] |= static_cast<uint32_t>(payload[2 + field * 4 + i]) << (8 * i);
+    }
+    float pose[3];
+    for (uint8_t i = 0; i < 3; i++) std::memcpy(&pose[i], &bits[i], sizeof(float));
+    if (!std::isfinite(pose[0]) || !std::isfinite(pose[1]) || !std::isfinite(pose[2]) || payload[14] > 2) continue;
+    latestPose = {pose[0], pose[1], pose[2], sequence, payload[14], millis(), true};
+  }
+}
+
+void handlePose() {
+  server.sendHeader("Cache-Control", "no-store");
+  server.sendHeader("Access-Control-Allow-Origin", "*");
+  if (!latestPose.valid) {
+    server.send(503, "application/json", "{\"error\":\"No AVR pose received yet\"}");
+    return;
+  }
+  const unsigned long ageMs = millis() - latestPose.receivedAtMs;
+  char body[192];
+  snprintf(body, sizeof(body),
+           "{\"xCm\":%.3f,\"yCm\":%.3f,\"headingRad\":%.5f,\"sequence\":%u,\"operation\":%u,\"ageMs\":%lu,\"stale\":%s}",
+           latestPose.xCm, latestPose.yCm, latestPose.headingRad,
+           latestPose.sequence, latestPose.operation, ageMs, ageMs > 1000 ? "true" : "false");
+  server.send(200, "application/json", body);
+}
+
+const char dashboardHtml[] PROGMEM = R"HTML(
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DeskDozer live pose</title><style>
+body{margin:0;background:#0b0c0e;color:#f4f4f6;font:16px system-ui,sans-serif}main{max-width:900px;margin:auto;padding:28px 20px}
+h1{margin:0 0 5px;font-size:30px}.muted{color:#aeb0b6}#status{display:inline-block;margin:18px 0;padding:7px 12px;border-radius:20px;background:#423a1a;color:#ffd878}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:8px 0 24px}.card{background:#191b20;border:1px solid #33363d;border-radius:12px;padding:16px}
+.label{color:#aeb0b6;font-size:13px}.value{font-size:27px;font-weight:700;margin-top:8px}svg{width:100%;height:auto;background:#17191d;border:1px solid #33363d;border-radius:12px}
+#trail{fill:none;stroke:#4a91ff;stroke-width:.7;opacity:.65}#robot{fill:#5cadff;stroke:white;stroke-width:.5}#nose{stroke:white;stroke-width:1.4;stroke-linecap:round}
+@media(max-width:500px){.grid{gap:6px}.card{padding:10px}.value{font-size:19px}}
+</style></head><body><main><h1>DeskDozer live pose</h1><div class="muted">AVR wheel odometry · board coordinates in cm</div>
+<div id="status">Waiting for AVR telemetry</div><div class="grid"><div class="card"><div class="label">X</div><div id="x" class="value">—</div></div>
+<div class="card"><div class="label">Y</div><div id="y" class="value">—</div></div><div class="card"><div class="label">Heading</div><div id="heading" class="value">—</div></div></div>
+<svg viewBox="-5 -5 130 110" role="img" aria-label="Robot position on the 120 by 100 centimeter board">
+<rect x="0" y="0" width="120" height="100" fill="#22262d" stroke="#68707c" stroke-width=".5"/>
+<path d="M 0 25 H 120 M 0 50 H 120 M 0 75 H 120 M 30 0 V 100 M 60 0 V 100 M 90 0 V 100" stroke="#414650" stroke-width=".3"/>
+<polyline id="trail" points=""/><g id="marker"><circle id="robot" r="2.5"/><line id="nose" x1="0" y1="0" x2="5" y2="0"/></g></svg>
+<p class="muted">Origin: top left · X right · Y down · 0° right · positive clockwise. Blue line is this browser session’s trail.</p>
+<p id="detail" class="muted">Open this page while the robot is running the PID route.</p></main><script>
+const trail=[];let lastSequence=null;
+async function refresh(){try{const response=await fetch('/pose',{cache:'no-store'});if(!response.ok)throw Error('No AVR pose received yet');const p=await response.json();
+document.getElementById('x').textContent=p.xCm.toFixed(2)+' cm';document.getElementById('y').textContent=p.yCm.toFixed(2)+' cm';
+document.getElementById('heading').textContent=(p.headingRad*180/Math.PI).toFixed(1)+'°';
+const status=document.getElementById('status');status.textContent=p.stale?'Telemetry stale':p.operation===1?'Seeking waypoint':p.operation===2?'Pushing':'Waiting';
+status.style.background=p.stale?'#50302e':'#1b493b';status.style.color=p.stale?'#ffb0a8':'#9bedcc';
+document.getElementById('detail').textContent='Packet '+p.sequence+' · received '+(p.ageMs/1000).toFixed(1)+' s ago';
+if(lastSequence!==p.sequence){lastSequence=p.sequence;trail.push(p.xCm+','+p.yCm);if(trail.length>500)trail.shift();document.getElementById('trail').setAttribute('points',trail.join(' '));}
+document.getElementById('marker').setAttribute('transform','translate('+p.xCm+' '+p.yCm+') rotate('+(p.headingRad*180/Math.PI)+')');
+}catch(e){document.getElementById('status').textContent=e.message;document.getElementById('status').style.background='#50302e';document.getElementById('status').style.color='#ffb0a8';}}
+refresh();setInterval(refresh,250);
+</script></body></html>
+)HTML";
+
+void handleDashboard() {
+  server.sendHeader("Cache-Control", "no-store");
+  server.send_P(200, "text/html", dashboardHtml);
+}
+
 void writePacketHeader(uint16_t count) {
   const uint8_t sync[] = {0xA5, 0x5A, 0xC3, 0x3C};
   Serial1.write(sync, sizeof(sync));
@@ -234,6 +333,8 @@ void setup(void) {
   }
 
   server.on("/", handleRoot);
+  server.on("/dashboard", HTTP_GET, handleDashboard);
+  server.on("/pose", HTTP_GET, handlePose);
   server.on("/waypoints", HTTP_POST, handleWaypoints);
 
   // One-point motion test from the AVR's assumed (35, 35) cm start pose.
@@ -290,6 +391,7 @@ void setup(void) {
 
 
 void loop(void) {
+  receivePoseTelemetry();
   static bool delayedCheckDone = false;
   if (!delayedCheckDone && millis() >= 45000) {
     delayedCheckDone = true;

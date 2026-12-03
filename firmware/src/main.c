@@ -70,11 +70,13 @@ int main(void) {
     
     int32_t left_interrupt_count;
     int32_t right_interrupt_count;
+    uint16_t telemetry_sequence = 0;
 
     while (1) {
         if (currentState.currentOp == WAITING) {
              receivePath();
             currentState.currentOp = SEEKING;
+            uart_publish_pose(&currentState, telemetry_sequence++);
         } else if(currentState.currentOp == SEEKING) {
             // make it GO
 
@@ -118,11 +120,15 @@ int main(void) {
 
                     set_left_motor_speed(speeds.V_l);
                     set_right_motor_speed(speeds.V_r);
+                    if (current_time_cs % 20 == 0) {
+                        uart_publish_pose(&currentState, telemetry_sequence++);
+                    }
                     
                 }while(!(speeds.V_l == 0.f && speeds.V_r == 0.f ));
             }
 
             currentState.currentOp = WAITING;
+            uart_publish_pose(&currentState, telemetry_sequence++);
             
         }else if(currentState.currentOp  == PUSHING){
             //TO BE CONTINUED....
@@ -153,9 +159,10 @@ void update_state(double D_l, double D_r){
 WheelSpeeds seek_apply_pid(double D_l, double D_r, PathPoint goal, double dt_seconds){
     static bool initialized = false;
     static PathPoint previous_goal;
+    static double travel_heading = 0.0;
     static double I_distance = 0.0;
     static double I_heading = 0.0;
-    static double E_distance_prev = 0.0;
+    static double E_forward_prev = 0.0;
     static double E_heading_prev = 0.0;
 
     update_state(D_l, D_r);
@@ -166,41 +173,49 @@ WheelSpeeds seek_apply_pid(double D_l, double D_r, PathPoint goal, double dt_sec
     double dx = goal.xCm - currentState.location.x_cm;
     double dy = goal.yCm - currentState.location.y_cm;
     double E_distance = sqrt(dx * dx + dy * dy);
-    // Steer toward the current bearing until the robot reaches the point;
-    // only then turn to the waypoint's requested final heading.
-    double target_heading = E_distance > LOCATION_TOLERANCE_CM
-        ? atan2(dy, dx) : goal.headingRad;
-    double E_heading = wrap_angle(target_heading - currentState.heading_rad);
-
     if (!initialized || goal.xCm != previous_goal.xCm ||
         goal.yCm != previous_goal.yCm || goal.headingRad != previous_goal.headingRad) {
+        // Lock the travel bearing once per waypoint. Re-aiming at the moving
+        // target every control tick bends an otherwise straight segment.
+        travel_heading = atan2(dy, dx);
         I_distance = 0.0;
         I_heading = 0.0;
-        E_distance_prev = E_distance;
-        E_heading_prev = E_heading;
+        E_forward_prev = E_distance;
+        E_heading_prev = wrap_angle(travel_heading - currentState.heading_rad);
         previous_goal = goal;
         initialized = true;
     }
 
-    double v = 0.0;
-    if (E_distance > LOCATION_TOLERANCE_CM) {
-        I_distance += E_distance * dt_seconds;
-        double derivative = (E_distance - E_distance_prev) / dt_seconds;
-        v = SEEK_Kp * E_distance + SEEK_Ki * I_distance + SEEK_Kd * derivative;
-    } else {
-        I_distance = 0.0;
-    }
+    // Use progress along the locked bearing for the straight segment. If
+    // lateral wheel slip leaves the robot beside the point, Euclidean distance
+    // alone would make it drive past the waypoint indefinitely.
+    double E_forward = dx * cos(travel_heading) + dy * sin(travel_heading);
 
+    bool needs_travel = E_forward > LOCATION_TOLERANCE_CM;
+    double target_heading = needs_travel ? travel_heading : goal.headingRad;
+    double E_heading = wrap_angle(target_heading - currentState.heading_rad);
+    double v = 0.0;
     double omega = 0.0;
+
     if (fabs(E_heading) > HEADING_TOLERANCE_RADS) {
+        // Prioritize heading: rotate in place, then resume the straight drive.
+        I_distance = 0.0;
         I_heading += E_heading * dt_seconds;
         double derivative = wrap_angle(E_heading - E_heading_prev) / dt_seconds;
         omega = SEEK_Kp * E_heading + SEEK_Ki * I_heading + SEEK_Kd * derivative;
+    } else if (needs_travel) {
+        I_heading = 0.0;
+        I_distance += E_forward * dt_seconds;
+        double derivative = (E_forward - E_forward_prev) / dt_seconds;
+        v = SEEK_Kp * E_forward + SEEK_Ki * I_distance + SEEK_Kd * derivative;
+        // A small correction holds the fixed bearing against wheel mismatch.
+        omega = SEEK_Kp * E_heading;
     } else {
+        I_distance = 0.0;
         I_heading = 0.0;
     }
 
-    E_distance_prev = E_distance;
+    E_forward_prev = E_forward;
     E_heading_prev = E_heading;
 
     // In this coordinate system, a positive omega turns clockwise, so the

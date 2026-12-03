@@ -2,11 +2,13 @@
 #include <avr/io.h>
 #include <math.h>
 #include <processor/processor.h>
+#include <string.h>
 
 void initialise_UART(){
     PORTF.DIRCLR = UART_RX_PIN;
+    PORTF.DIRSET = UART_TX_PIN;
     PORTMUX.USARTROUTEA = (PORTMUX.USARTROUTEA & (uint8_t)~PORTMUX_USART2_gm)
-                        | PORTMUX_USART2_ALT1_gc; // ALT1 routes USART2 RX to PF5.
+                        | PORTMUX_USART2_ALT1_gc; // ALT1 routes TX to PF4 and RX to PF5.
     
     // Baud rate (normal asynchronous mode)
     uint32_t SAMPLING_RATE = (UART_BAUD * 16); //RX samples 16 times for each bit
@@ -20,7 +22,38 @@ void initialise_UART(){
                       USART_SBMODE_1BIT_gc |
                       USART_CHSIZE_8BIT_gc;
 
-    USART2.CTRLB = USART_RXEN_bm;
+    USART2.CTRLB = USART_RXEN_bm | USART_TXEN_bm;
+}
+
+static void uart_send_byte(uint8_t value, uint8_t *checksum) {
+    while (!(USART2.STATUS & USART_DREIF_bm)) { }
+    USART2.TXDATAL = value;
+    *checksum ^= value;
+}
+
+static void uart_send_float(float value, uint8_t *checksum) {
+    uint32_t bits;
+    memcpy(&bits, &value, sizeof(bits));
+    for (uint8_t byte = 0; byte < 4; byte++) {
+        uart_send_byte((uint8_t)(bits >> (8 * byte)), checksum);
+    }
+}
+
+void uart_publish_pose(const RobotState *state, uint16_t sequence) {
+    /* Sync + sequence + pose + operation + XOR. The sync is not checksummed. */
+    static const uint8_t sync[] = {0xD6, 0x6D, 0x54, 0x01};
+    uint8_t checksum = 0;
+    for (uint8_t i = 0; i < sizeof(sync); i++) {
+        while (!(USART2.STATUS & USART_DREIF_bm)) { }
+        USART2.TXDATAL = sync[i];
+    }
+    uart_send_byte((uint8_t)sequence, &checksum);
+    uart_send_byte((uint8_t)(sequence >> 8), &checksum);
+    uart_send_float(state->location.x_cm, &checksum);
+    uart_send_float(state->location.y_cm, &checksum);
+    uart_send_float(state->heading_rad, &checksum);
+    uart_send_byte((uint8_t)state->currentOp, &checksum);
+    uart_send_byte(checksum, &checksum);
 }
 
 uint8_t uart_receive(void)

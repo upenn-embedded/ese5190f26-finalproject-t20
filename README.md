@@ -43,6 +43,19 @@ The system contains three clearly separated parts: (1) a phone browser for uploa
 The [AVR128DB48 pin diagram](firmware/PINOUT.md) maps the firmware's assigned
 MCU pins to the encoder wires, motor driver inputs, and USB serial bridge.
 
+### Live PID pose dashboard
+
+Flash the AVR firmware and the ESP32-C3 `WebServer` sketch, then connect AVR
+PF4 (USART2 TX) to ESP32-C3 RXI (GPIO20) as well as ESP32-C3 TXI (GPIO21)
+to AVR PF5, with a shared ground. Open
+`http://<ESP32-IP>/dashboard` on the same network. While the AVR follows a
+route, the page shows its current X/Y estimate, heading, motion state, and
+position trail. `GET /pose` provides JSON for other clients. Telemetry is
+published about every 200 ms during PID control; readings are marked stale
+after 1 second without a packet. See the [UART protocol](firmware/src/uart/PROTOCOL.md)
+for packet details. This is wheel-encoder odometry, so wheel slip can cause the
+displayed pose to drift from the robot's actual position.
+
 **Power.** A USB-C power bank feeds a USB-C PD sink that is fixed at 5 V. The manual allows power banks, while raw Li-ion and LiPo cells would need a safety exception. The 5 V rail supplies the motor driver, the IR sensor and the Wi-Fi module directly. A 3.3 V LDO rated for at least 500 mA supplies the MCU, the display, the motor driver logic and the remaining sensors. Every load in the table below has a power arrow in Figure 1 that shows the same voltage and current.
 
 | Load                          | Rail  | Max current (budget) | Notes |

@@ -1,6 +1,7 @@
 # Robot route upload
 
-The ESP32 `Serial1` TX pin connects to AVR PF5 (USART2 RX), with a shared
+The ESP32-C3 `Serial1` TX pin (TXI/GPIO21) connects to AVR PF5 (USART2 RX),
+and AVR PF4 (USART2 TX) connects to ESP32-C3 `Serial1` RX (RXI/GPIO20), with a shared
 ground. AVR USART3 on PB0/PB1 is reserved for the Curiosity Nano USB serial
 monitor; connecting ESP TX to PB1 can conflict with the debugger's CDC TX.
 
@@ -20,3 +21,22 @@ The app sends `POST /waypoints` to the ESP32 with JSON `{"points":[{"xCm":7.5,"y
 The ESP32 `/transmit` endpoint remains a two-point UART diagnostic using this same 13-byte point format. Use `/waypoints` for the planned route.
 
 For a single-point PID motion test, request `GET /pid-test` on the ESP32. It sends one `PATH` waypoint at `(70, 70)` cm with a 0.7853982 rad heading, based on the AVR's assumed `(35, 35)` cm start pose. The HTTP response confirms only that the UART write was flushed; observe the robot to verify its motion.
+
+## Live pose telemetry
+
+The AVR publishes its encoder odometry pose at about 5 Hz during the 100 Hz PID
+loop, once when a route is received, and once after it finishes. The packet on
+USART2 TX / PF4 is 20 bytes:
+
+- Four sync bytes: `D6 6D 54 01`.
+- `uint16_t sequence`, least significant byte first; wraps after 65535.
+- Three little-endian IEEE 754 `float32` values: `xCm`, `yCm`, `headingRad`.
+- `uint8_t operation`: `0=WAITING`, `1=SEEKING`, `2=PUSHING`.
+- `uint8_t checksum`: XOR of the preceding 15 payload bytes (sequence through operation). Sync bytes are excluded.
+
+The ESP32 validates the checksum and finite coordinates, then serves the latest
+sample at `GET /pose`. The JSON includes `ageMs` and a `stale` flag that becomes
+true after 1 second without a new packet. Before the first sample, `/pose`
+returns HTTP 503. Open `http://<ESP32-IP>/dashboard` to see the live coordinates,
+heading, board position, and a session trail. The pose is estimated from wheel
+encoders and can drift with slip; it is not an absolute measurement.

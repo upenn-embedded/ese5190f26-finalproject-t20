@@ -16,11 +16,13 @@
 | PB3 | 7 | TCA1 WO3, right PWM | Right motor driver PWM input* |
 | PB0 | 4 | USART3 TX | On-board USB serial bridge |
 | PB1 | 5 | USART3 RX | On-board USB serial bridge |
-| PF5 | 39 | USART2 RX (ALT1 route) | Feather ESP32-S3 `TX` / `Serial1` TX1 (GPIO39) |
+| PF5 | 39 | USART2 RX (ALT1 route) | ESP32-C3 `TXI` / `Serial1` TX (GPIO21) |
+| PF4 | 38 | USART2 TX (ALT1 route) | ESP32-C3 `RXI` / `Serial1` RX (GPIO20) |
 
 ## ESP32 to AVR UART wiring
 
-- Feather ESP32-S3 `TX` (GPIO39) → AVR128DB48 Curiosity Nano `PF5` (USART2 RX).
-- Feather `GND` → Curiosity Nano `GND`.
-- Configure USART2 with the ALT1 route to use PF5, at 115200 baud, 8 data bits, no parity, and 1 stop bit.
-- AVR `PB0`/`PB1` remain connected to the on-board USB serial bridge for debug output. The current waypoint upload is one-way; no AVR TX → ESP RX wire is used.
+- ESP32-C3 `TXI` (GPIO21) → AVR128DB48 Curiosity Nano `PF5` (USART2 RX).
+- AVR128DB48 Curiosity Nano `PF4` (USART2 TX) → ESP32-C3 `RXI` (GPIO20).
+- ESP32-C3 `GND` → Curiosity Nano `GND`.
+- Configure USART2 with the ALT1 route to use PF4/PF5, at 115200 baud, 8 data bits, no parity, and 1 stop bit.
+- AVR `PB0`/`PB1` remain connected to the on-board USB serial bridge for debug output.
