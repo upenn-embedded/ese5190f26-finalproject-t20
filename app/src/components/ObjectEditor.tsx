@@ -10,7 +10,7 @@ import { PlannedRoute } from '../pathPlanning';
 import { tableAxes } from '../tableCoordinates';
 import { DetectedObject, ObjectPosition, Photo, Point, RectBoundary } from '../types';
 
-export type ObjectEditorHandle = { undo: () => void; redo: () => void; reset: () => void; canUndo: boolean; canRedo: boolean };
+export type ObjectEditorHandle = { undo: () => void; redo: () => void; reset: () => void; removeObject: (id: string) => void; canUndo: boolean; canRedo: boolean };
 type Props = { photo: Photo; boundary: RectBoundary; objects: DetectedObject[]; width: number; height: number; readOnly?: boolean; selectedObjectId?: string | null; completedObjectIds?: string[]; blockedGridRuns?: GridRun[]; plannedRoute?: PlannedRoute | null; onHistoryChange?: (state: { canUndo: boolean; canRedo: boolean }) => void; onPositionsChange?: (positions: ObjectPosition[]) => void };
 const AnimatedLine = Animated.createAnimatedComponent(Line);
 
@@ -48,7 +48,13 @@ export const ObjectEditor = forwardRef<ObjectEditorHandle, Props>(function Objec
     history.current = history.current.slice(0, historyIndex.current + 1).concat([next.map((p) => ({ ...p }))]);
     historyIndex.current += 1; setPositions(next); setTimeout(notify, 0);
   };
-  useImperativeHandle(ref, () => ({ undo: () => historyIndex.current > 0 && applyHistory(historyIndex.current - 1), redo: () => historyIndex.current < history.current.length - 1 && applyHistory(historyIndex.current + 1), reset, canUndo: historyIndex.current > 0, canRedo: historyIndex.current < history.current.length - 1 }));
+  const removeObject = (id: string) => {
+    history.current = history.current.map((snapshot) => snapshot.filter((position) => position.id !== id));
+    setPositions((current) => current.filter((position) => position.id !== id));
+    setPreview((current) => current?.id === id ? null : current);
+    setTimeout(notify, 0);
+  };
+  useImperativeHandle(ref, () => ({ undo: () => historyIndex.current > 0 && applyHistory(historyIndex.current - 1), redo: () => historyIndex.current < history.current.length - 1 && applyHistory(historyIndex.current + 1), reset, removeObject, canUndo: historyIndex.current > 0, canRedo: historyIndex.current < history.current.length - 1 }));
 
   const getSavedPosition = (id: string) => positions.find((p) => p.id === id) ?? { id, dx: 0, dy: 0 };
   const getPosition = (id: string) => {

@@ -190,6 +190,12 @@ export default function App() {
     setStep('planning');
   };
 
+  const removeObject = (id: string) => {
+    editorRef.current?.removeObject(id);
+    setObjects((current) => current.filter((object) => object.id !== id));
+    setArrangePositions((current) => current.filter((position) => position.id !== id));
+  };
+
   const sendRobotWaypoints = async () => {
     if (sendingRef.current) return;
     let timeout: ReturnType<typeof setTimeout> | undefined;
@@ -286,7 +292,7 @@ export default function App() {
           {sendStatus && <Text style={styles.sendStatus}>{sendStatus}</Text>}
         </View>}
       </View>}
-      {step === 'arrange' && <ObjectInfoList items={objectMeasurements} />}
+      {step === 'arrange' && <ObjectInfoList items={objectMeasurements} onRemove={removeObject} />}
       {step === 'arrange' && <View style={styles.toolBar}>
         <ToolButton label="Undo" glyph="↶" disabled={!historyState.canUndo} onPress={() => editorRef.current?.undo()} />
         <ToolButton label="Redo" glyph="↷" disabled={!historyState.canRedo} onPress={() => editorRef.current?.redo()} />
