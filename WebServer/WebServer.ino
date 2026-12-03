@@ -4,7 +4,6 @@
 #include <WebServer.h>
 #include <ESPmDNS.h>
 #include <HTTPClient.h>
-#include <WiFi.h>
 #include <esp_wifi.h>
 #include <chrono>
 #include <cstring>
@@ -22,7 +21,7 @@ const char *password = "penn1740wifi";
 
 WebServer server(80);
 
-const int led = 13;
+const int led = LED_BUILTIN;
 const int maxWaypoints = 500;
 
 void writeFloat32(float value) {
@@ -207,7 +206,7 @@ void setup(void) {
   pinMode(led, OUTPUT);
   digitalWrite(led, 0);
   Serial.begin(115200);
-  Serial1.begin(UART_BAUD, SERIAL_8N1, RX1, TX1);
+  Serial1.begin(UART_BAUD, SERIAL_8N1, RX, TX);
   WiFi.mode(WIFI_STA);
   WiFi.begin(ssid, password);
   Serial.println("");
@@ -240,7 +239,7 @@ void setup(void) {
     };
     const PointToSend coords[] = {
       {1.0f, 2.0f, 0.0f, PATH},
-      {3.0f, 4.0f, 1.5707963f, PATH}
+      {3.0f, 4.0f, 1.5707963f, DESTINATION}
     };
 
     auto start = std::chrono::high_resolution_clock::now();

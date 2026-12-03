@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <debug_uart/debug_uart.h>
 #include <stdlib.h>
+#include <math.h>
 #include <constants.h>
 
 //DRIVERS

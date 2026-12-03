@@ -22,8 +22,8 @@ void setup(void) {
     initialise_UART();
     init_motor_encoder();
     init_motor_driver();
-    set_left_motor_duty(255, 1);
-    set_right_motor_duty(255, 0);
+    set_left_motor_duty(0, 0);
+    set_right_motor_duty(0, 0);
     sei(); // for motor readings
 }
 

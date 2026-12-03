@@ -1,0 +1,61 @@
+[
+  {
+    "added_include_path": "/Users/kushal/Library/Arduino15/packages/esp32/hardware/esp32/3.3.13/cores/esp32"
+  },
+  {
+    "added_include_path": "/Users/kushal/Library/Arduino15/packages/esp32/hardware/esp32/3.3.13/variants/esp32c3"
+  },
+  {
+    "compile": {
+      "source_path": "/Users/kushal/Projects/deskdozer/ese5190f26-finalproject-t20/firmware/tests/build/esp32_c3_uart/sketch/esp32_c3_uart.ino.cpp.merged",
+      "depfile_path": "/Users/kushal/Projects/deskdozer/ese5190f26-finalproject-t20/firmware/tests/build/esp32_c3_uart/sketch/esp32_c3_uart.ino.cpp.merged.libsdetect.d"
+    },
+    "compile_task": {
+      "args": [
+        "/Users/kushal/Library/Arduino15/packages/esp32/tools/esp-rv32/2610/bin/riscv32-esp-elf-g++",
+        "-c",
+        "@/Users/kushal/Library/Arduino15/packages/esp32/tools/esp32c3-libs/3.3.13/flags/cpp_flags",
+        "-w",
+        "-Os",
+        "-Werror=return-type",
+        "-w",
+        "-x",
+        "c++",
+        "-E",
+        "-CC",
+        "-DF_CPU=160000000L",
+        "-DARDUINO=10607",
+        "-DARDUINO_ESP32C3_DEV",
+        "-DARDUINO_ARCH_ESP32",
+        "-DARDUINO_BOARD=\"ESP32C3_DEV\"",
+        "-DARDUINO_VARIANT=\"esp32c3\"",
+        "-DARDUINO_PARTITION_default",
+        "-DARDUINO_HOST_OS=\"macosx\"",
+        "-DARDUINO_FQBN=\"esp32:esp32:esp32c3:CDCOnBoot=cdc\"",
+        "-DESP32=ESP32",
+        "-DCORE_DEBUG_LEVEL=0",
+        "-DARDUINO_USB_MODE=1",
+        "-DARDUINO_USB_CDC_ON_BOOT=1",
+        "@/Users/kushal/Library/Arduino15/packages/esp32/tools/esp32c3-libs/3.3.13/flags/defines",
+        "-I/Users/kushal/Projects/deskdozer/ese5190f26-finalproject-t20/firmware/tests/esp32_c3_uart",
+        "-iprefix",
+        "/Users/kushal/Library/Arduino15/packages/esp32/tools/esp32c3-libs/3.3.13/include/",
+        "@/Users/kushal/Library/Arduino15/packages/esp32/tools/esp32c3-libs/3.3.13/flags/includes",
+        "-I/Users/kushal/Library/Arduino15/packages/esp32/tools/esp32c3-libs/3.3.13/qio_qspi/include",
+        "-I/Users/kushal/Library/Arduino15/packages/esp32/hardware/esp32/3.3.13/cores/esp32",
+        "-I/Users/kushal/Library/Arduino15/packages/esp32/hardware/esp32/3.3.13/variants/esp32c3",
+        "@/Users/kushal/Projects/deskdozer/ese5190f26-finalproject-t20/firmware/tests/build/esp32_c3_uart/build_opt.h",
+        "@/Users/kushal/Projects/deskdozer/ese5190f26-finalproject-t20/firmware/tests/build/esp32_c3_uart/file_opts",
+        "/Users/kushal/Projects/deskdozer/ese5190f26-finalproject-t20/firmware/tests/build/esp32_c3_uart/sketch/esp32_c3_uart.ino.cpp.merged",
+        "-o",
+        "/dev/null",
+        "-MMD",
+        "-MF",
+        "/Users/kushal/Projects/deskdozer/ese5190f26-finalproject-t20/firmware/tests/build/esp32_c3_uart/sketch/esp32_c3_uart.ino.cpp.merged.libsdetect.d"
+      ]
+    }
+  },
+  {
+    "missing_include_h": ""
+  }
+]
