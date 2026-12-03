@@ -43,7 +43,7 @@ function CornerHandle({ index, point, boundary, onChange, width, height }: { ind
       onChange({ ...b, cx: center.x / width, cy: center.y / height, width: clamp(Math.abs(localX) / width, 0.12, 1.3), height: clamp(Math.abs(localY) / height, 0.12, 1.3) });
     },
   }), [boundary, height, index, onChange, point.x, point.y, width]);
-  return <View {...responder.panHandlers} style={[styles.cornerHit, { left: point.x - 22, top: point.y - 22 }]}><View style={styles.corner} /></View>;
+  return <View {...responder.panHandlers} style={[styles.cornerHit, { left: point.x - 22, top: point.y - 22 }]}><View style={[styles.corner, index === 2 && styles.redCorner]} /></View>;
 }
 
 function RotateHandle({ point, boundary, onChange, width, height }: { point: Point; boundary: RectBoundary; onChange: (b: RectBoundary) => void; width: number; height: number }) {
@@ -74,6 +74,7 @@ function RotateHandle({ point, boundary, onChange, width, height }: { point: Poi
 const styles = StyleSheet.create({
   cornerHit: { position: 'absolute', width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   corner: { width: 18, height: 18, borderRadius: 5, backgroundColor: '#FFFFFF', borderWidth: 3, borderColor: '#0A84FF' },
+  redCorner: { borderColor: '#FF453A' },
   rotateHit: { position: 'absolute', zIndex: 2, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   rotate: { width: 22, height: 22, borderRadius: 11, backgroundColor: '#0A84FF', borderWidth: 3, borderColor: '#FFFFFF' },
 });

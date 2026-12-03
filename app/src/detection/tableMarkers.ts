@@ -17,21 +17,25 @@ export async function detectTableBoundary(photo: Photo): Promise<RectBoundary | 
   );
   if (!resized.base64) return null;
   const image = decode(toByteArray(resized.base64), { useTArray: true, formatAsRGBA: true });
-  return findBlueMarkerBoundary(image.data, image.width, image.height);
+  return findTableMarkerBoundary(image.data, image.width, image.height);
 }
 
 // Pixel detection is kept separate from image loading so it can be checked
 // against sample photos and replaced when the physical markers change.
-export function findBlueMarkerBoundary(data: Uint8Array, width: number, height: number): RectBoundary | null {
+export function findTableMarkerBoundary(data: Uint8Array, width: number, height: number): RectBoundary | null {
   if (width <= 0 || height <= 0 || data.length < width * height * 4) return null;
-  const mask = new Uint8Array(width * height);
-  for (let index = 0; index < mask.length; index++) {
+  const blueMask = new Uint8Array(width * height);
+  const redMask = new Uint8Array(width * height);
+  for (let index = 0; index < blueMask.length; index++) {
     const offset = index * 4;
-    if (isMarkerBlue(data[offset], data[offset + 1], data[offset + 2])) mask[index] = 1;
+    const r = data[offset], g = data[offset + 1], b = data[offset + 2];
+    if (isMarkerBlue(r, g, b)) blueMask[index] = 1;
+    if (isMarkerRed(r, g, b)) redMask[index] = 1;
   }
 
-  const markers = findMarkerPatches(mask, width, height);
-  const corners = chooseFourCorners(markers, width, height);
+  const blueMarkers = findMarkerPatches(blueMask, width, height);
+  const redMarkers = findMarkerPatches(redMask, width, height);
+  const corners = chooseFourCorners(blueMarkers, redMarkers, width, height);
   if (!corners) return null;
   return rectangleFromCorners(corners, width, height);
 }
@@ -69,32 +73,34 @@ function findMarkerPatches(mask: Uint8Array, width: number, height: number): Mar
   return patches.sort((a, b) => b.area - a.area).slice(0, 16);
 }
 
-function chooseFourCorners(markers: Marker[], width: number, height: number): Point[] | null {
+function chooseFourCorners(blueMarkers: Marker[], redMarkers: Marker[], width: number, height: number): Point[] | null {
   let best: Point[] | null = null;
   let bestScore = 0;
-  for (let a = 0; a < markers.length - 3; a++) for (let b = a + 1; b < markers.length - 2; b++) {
-    for (let c = b + 1; c < markers.length - 1; c++) for (let d = c + 1; d < markers.length; d++) {
-      const group = [markers[a], markers[b], markers[c], markers[d]];
-      const center = { x: group.reduce((sum, p) => sum + p.x, 0) / 4, y: group.reduce((sum, p) => sum + p.y, 0) / 4 };
-      const ordered = group.sort((p, q) => Math.atan2(p.y - center.y, p.x - center.x) - Math.atan2(q.y - center.y, q.x - center.x));
-      const first = ordered.reduce((bestIndex, p, index) => p.x + p.y < ordered[bestIndex].x + ordered[bestIndex].y ? index : bestIndex, 0);
-      const corners = [...ordered.slice(first), ...ordered.slice(0, first)]; // TL, TR, BR, BL
-      const sides = corners.map((p, index) => distance(p, corners[(index + 1) % 4]));
-      if (Math.min(...sides) < Math.min(width, height) * 0.15) continue;
-      const area = Math.abs(corners.reduce((sum, p, index) => {
-        const next = corners[(index + 1) % 4];
-        return sum + p.x * next.y - next.x * p.y;
-      }, 0)) / 2;
-      if (area < width * height * 0.08) continue;
-      const oppositeRatio = Math.min(sides[0], sides[2]) / Math.max(sides[0], sides[2])
-        * Math.min(sides[1], sides[3]) / Math.max(sides[1], sides[3]);
-      const top = { x: corners[1].x - corners[0].x, y: corners[1].y - corners[0].y };
-      const left = { x: corners[3].x - corners[0].x, y: corners[3].y - corners[0].y };
-      const perpendicular = 1 - Math.abs(top.x * left.x + top.y * left.y) / (sides[0] * sides[3]);
-      const markerSimilarity = Math.min(...group.map((p) => p.area)) / Math.max(...group.map((p) => p.area));
-      if (oppositeRatio < 0.55 || perpendicular < 0.65 || markerSimilarity < 0.25) continue;
-      const score = area * oppositeRatio * perpendicular * markerSimilarity;
-      if (score > bestScore) { best = corners; bestScore = score; }
+  for (const red of redMarkers) {
+    for (let a = 0; a < blueMarkers.length - 2; a++) for (let b = a + 1; b < blueMarkers.length - 1; b++) {
+      for (let c = b + 1; c < blueMarkers.length; c++) {
+        const group = [blueMarkers[a], blueMarkers[b], blueMarkers[c], red];
+        const center = { x: group.reduce((sum, p) => sum + p.x, 0) / 4, y: group.reduce((sum, p) => sum + p.y, 0) / 4 };
+        const ordered = group.sort((p, q) => Math.atan2(p.y - center.y, p.x - center.x) - Math.atan2(q.y - center.y, q.x - center.x));
+        const first = (ordered.indexOf(red) + 2) % 4;
+        const corners = [...ordered.slice(first), ...ordered.slice(0, first)]; // TL, TR, BR, BL
+        const sides = corners.map((p, index) => distance(p, corners[(index + 1) % 4]));
+        if (Math.min(...sides) < Math.min(width, height) * 0.15) continue;
+        const area = Math.abs(corners.reduce((sum, p, index) => {
+          const next = corners[(index + 1) % 4];
+          return sum + p.x * next.y - next.x * p.y;
+        }, 0)) / 2;
+        if (area < width * height * 0.08) continue;
+        const oppositeRatio = Math.min(sides[0], sides[2]) / Math.max(sides[0], sides[2])
+          * Math.min(sides[1], sides[3]) / Math.max(sides[1], sides[3]);
+        const top = { x: corners[1].x - corners[0].x, y: corners[1].y - corners[0].y };
+        const left = { x: corners[3].x - corners[0].x, y: corners[3].y - corners[0].y };
+        const perpendicular = 1 - Math.abs(top.x * left.x + top.y * left.y) / (sides[0] * sides[3]);
+        const markerSimilarity = Math.min(...group.map((p) => p.area)) / Math.max(...group.map((p) => p.area));
+        if (oppositeRatio < 0.55 || perpendicular < 0.65 || markerSimilarity < 0.25) continue;
+        const score = area * oppositeRatio * perpendicular * markerSimilarity;
+        if (score > bestScore) { best = corners; bestScore = score; }
+      }
     }
   }
   return best;
@@ -124,4 +130,9 @@ function distance(a: Point, b: Point) { return Math.hypot(a.x - b.x, a.y - b.y);
  */
 export function isMarkerBlue(r: number, g: number, b: number) {
   return b > 70 && b - r > 35 && b - Math.max(r, g) > 18;
+}
+
+export function isMarkerRed(r: number, g: number, b: number) {
+  // The red tape can look dark in a phone photo; green and blue stay close together.
+  return r > 60 && r - g > 25 && r - b > 25 && Math.abs(g - b) < 20 && r > Math.max(g, b) * 1.35;
 }

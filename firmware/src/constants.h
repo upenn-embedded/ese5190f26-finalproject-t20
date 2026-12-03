@@ -12,9 +12,9 @@
 
 #define LOCATION_TOLERANCE_CM 1
 #define HEADING_TOLERANCE_RADS 0.1
-#define SEEK_MIN_WHEEL_SPEED_CM_S 5.0
+#define SEEK_MIN_WHEEL_SPEED_CM_S 2.0
 
-#define SEEK_Kp 0.5
+#define SEEK_Kp 0.4
 #define SEEK_Ki 0.01
 #define SEEK_Kd 0.0
 

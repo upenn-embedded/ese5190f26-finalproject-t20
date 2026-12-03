@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include <robot/state.h>
+#include <robot/path.h>
 
 #define UART_BAUD 115200UL
 #define DATA_BITS	8
@@ -14,6 +15,6 @@
 
 void initialise_UART(void);
 uint8_t uart_receive(void);
-void uart_publish_pose(const RobotState *state, uint16_t sequence);
+void uart_publish_pose(const RobotState *state, uint16_t sequence, const PathPoint *goal, uint16_t goal_index);
 
 #endif

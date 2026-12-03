@@ -10,7 +10,7 @@ import { DetectedObject, ObjectPosition, Point } from './types';
 
 type Pose = { x: number; y: number; heading: number };
 type SearchNode = Pose & { cost: number; parent: number | null };
-type Candidate = { heading: number; staging: Point; approach: Point[]; retreatLastIndex: number; localObject: Point[]; localCentroid: Point };
+type Candidate = { heading: number; staging: Point; localObject: Point[]; localCentroid: Point };
 export type RobotWaypoint = { xCm: number; yCm: number; headingRad: number };
 export type PlannedRoute = { status: 'found'; approach: Point[]; robot: Point[]; object: Point[]; waypoints: RobotWaypoint[]; captureWaypointIndex: number } |
   { status: 'no-path' | 'search-limit'; approach: Point[]; robot: Point[]; object: Point[] };
@@ -42,6 +42,8 @@ export function planObjectMove(objects: DetectedObject[], selectedId: string, po
   const approachStart = prepareApproachStart(robotStart, allPolygons, releasedPolygon);
   if (!approachStart) return empty;
 
+  const goalDirection = { x: goal.x - sourceCentroid.x, y: goal.y - sourceCentroid.y };
+  const goalDistance = Math.hypot(goalDirection.x, goalDirection.y);
   const candidates: Candidate[] = [];
   for (let heading = 0; heading < HEADING_COUNT; heading++) {
     const angle = headingAngle(heading);
@@ -57,31 +59,30 @@ export function planObjectMove(objects: DetectedObject[], selectedId: string, po
     };
     const stagingPose = { ...staging, heading };
     if (!robotPolygonFree(stagingPose, allPolygons)) continue;
-    const approach = planApproach(staging, heading, allPolygons, approachStart);
-    if (!approach) continue;
     const localObject = sourcePolygon.map((point) => rotate({ x: point.x - staging.x, y: point.y - staging.y }, -angle));
     const localCentroid = rotate({ x: sourceCentroid.x - staging.x, y: sourceCentroid.y - staging.y }, -angle);
-    candidates.push({ heading, staging, approach, retreatLastIndex: approachStart.length - 1, localObject, localCentroid });
+    candidates.push({ heading, staging, localObject, localCentroid });
   }
-  const goalDirection = { x: goal.x - sourceCentroid.x, y: goal.y - sourceCentroid.y };
-  const goalDistance = Math.hypot(goalDirection.x, goalDirection.y);
   const candidateScore = (candidate: Candidate) => {
     const heading = headingAngle(candidate.heading);
     const alignment = goalDistance > 0 ? (goalDirection.x * Math.cos(heading) + goalDirection.y * Math.sin(heading)) / goalDistance : 1;
-    return pathLength(candidate.approach) + goalDistance * (1 - alignment);
+    // Approximate approach length so routes can be tested without planning every heading first.
+    return distance(approachStart[approachStart.length - 1], candidate.staging) + goalDistance * (1 - alignment);
   };
   candidates.sort((a, b) => candidateScore(a) - candidateScore(b));
 
   let remaining = PLANNER_MAX_EXPANSIONS;
   for (const candidate of candidates) {
+    const approach = planApproach(candidate.staging, candidate.heading, allPolygons, approachStart);
+    if (!approach) continue;
     const result = searchHeldMove(candidate, goal, otherPolygons, blocked, remaining);
     remaining -= result.expansions;
     if (result.poses) {
-      const approachWaypoints = waypointsForApproach(candidate.approach, robotStart.headingRad, candidate.retreatLastIndex);
+      const approachWaypoints = waypointsForApproach(approach, robotStart.headingRad, approachStart.length - 1);
       const heldWaypoints = result.poses.map((pose) => ({ xCm: pose.x, yCm: pose.y, headingRad: headingAngle(pose.heading) }));
       return {
         status: 'found',
-        approach: candidate.approach,
+        approach,
         robot: result.poses.map(({ x, y }) => ({ x, y })),
         object: result.poses.map((pose) => objectCentroid(pose, candidate.localCentroid)),
         waypoints: [...approachWaypoints, ...heldWaypoints.slice(1)],
@@ -365,7 +366,6 @@ function dot(a: Point, b: Point): number { return a.x * b.x + a.y * b.y; }
 function distance(a: Point, b: Point): number { return Math.hypot(a.x - b.x, a.y - b.y); }
 function toCm(points: Point[]): Point[] { return points.map(toCmPoint); }
 function toCmPoint(point: Point): Point { return { x: point.x * TABLE_LENGTH, y: point.y * TABLE_WIDTH }; }
-function pathLength(points: Point[]): number { return points.reduce((sum, point, index) => index ? sum + distance(point, points[index - 1]) : sum, 0); }
 
 class MinQueue {
   private items: { value: number; priority: number }[] = [];

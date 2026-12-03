@@ -31,18 +31,25 @@ test if its estimated pose has changed from `(35, 35)` cm.
 ## Live pose telemetry
 
 The AVR publishes its encoder odometry pose at about 5 Hz during the 100 Hz PID
-loop, once when a route is received, and once after it finishes. The packet on
-USART2 TX / PF4 is 20 bytes:
+loop, when each waypoint starts and ends, when a route is received, and after it
+finishes. The version 2 packet on USART2 TX / PF4 is 34 bytes:
 
-- Four sync bytes: `D6 6D 54 01`.
+- Four sync bytes: `D6 6D 54 02`.
 - `uint16_t sequence`, least significant byte first; wraps after 65535.
 - Three little-endian IEEE 754 `float32` values: `xCm`, `yCm`, `headingRad`.
+- `uint16_t goalIndex`, zero based; `65535` means no active goal.
+- Three little-endian IEEE 754 `float32` values: active goal `xCm`, `yCm`, `headingRad`; zero when there is no active goal.
 - `uint8_t operation`: `0=WAITING`, `1=SEEKING`, `2=PUSHING`.
-- `uint8_t checksum`: XOR of the preceding 15 payload bytes (sequence through operation). Sync bytes are excluded.
+- `uint8_t checksum`: XOR of the preceding 29 payload bytes (sequence through operation). Sync bytes are excluded.
 
-The ESP32 validates the checksum and finite coordinates, then serves the latest
-sample at `GET /pose`. The JSON includes `ageMs` and a `stale` flag that becomes
+The ESP32 also accepts the original 20-byte version 1 pose packet. It validates
+the checksum and finite coordinates, then serves the latest sample at `GET /pose`.
+The JSON includes `goal` (or `null`), `ageMs`, and a `stale` flag that becomes
 true after 1 second without a new packet. Before the first sample, `/pose`
 returns HTTP 503. Open `http://<ESP32-IP>/dashboard` to see the live coordinates,
-heading, board position, and a session trail. The pose is estimated from wheel
-encoders and can drift with slip; it is not an absolute measurement.
+heading, active goal, board position, and a session trail. The dashboard charts
+absolute X, Y, Euclidean distance, and wrapped heading errors for each waypoint.
+Select an earlier waypoint to review its browser-session history. Heading error
+is relative to the waypoint's final heading and may rise while the robot is
+driving toward its position. The pose is estimated from wheel encoders and can
+drift with slip; it is not an absolute measurement.

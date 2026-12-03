@@ -39,9 +39,9 @@ static void uart_send_float(float value, uint8_t *checksum) {
     }
 }
 
-void uart_publish_pose(const RobotState *state, uint16_t sequence) {
-    /* Sync + sequence + pose + operation + XOR. The sync is not checksummed. */
-    static const uint8_t sync[] = {0xD6, 0x6D, 0x54, 0x01};
+void uart_publish_pose(const RobotState *state, uint16_t sequence, const PathPoint *goal, uint16_t goal_index) {
+    /* Version 2 includes the active waypoint. The sync is not checksummed. */
+    static const uint8_t sync[] = {0xD6, 0x6D, 0x54, 0x02};
     uint8_t checksum = 0;
     for (uint8_t i = 0; i < sizeof(sync); i++) {
         while (!(USART2.STATUS & USART_DREIF_bm)) { }
@@ -52,6 +52,12 @@ void uart_publish_pose(const RobotState *state, uint16_t sequence) {
     uart_send_float(state->location.x_cm, &checksum);
     uart_send_float(state->location.y_cm, &checksum);
     uart_send_float(state->heading_rad, &checksum);
+    uint16_t published_index = goal == NULL ? UINT16_MAX : goal_index;
+    uart_send_byte((uint8_t)published_index, &checksum);
+    uart_send_byte((uint8_t)(published_index >> 8), &checksum);
+    uart_send_float(goal == NULL ? 0.0f : goal->xCm, &checksum);
+    uart_send_float(goal == NULL ? 0.0f : goal->yCm, &checksum);
+    uart_send_float(goal == NULL ? 0.0f : goal->headingRad, &checksum);
     uart_send_byte((uint8_t)state->currentOp, &checksum);
     uart_send_byte(checksum, &checksum);
 }

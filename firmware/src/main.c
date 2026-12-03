@@ -76,13 +76,19 @@ int main(void) {
         if (currentState.currentOp == WAITING) {
              receivePath();
             currentState.currentOp = SEEKING;
-            uart_publish_pose(&currentState, telemetry_sequence++);
+            PathPoint firstGoal;
+            if (getPathPoint(0, &firstGoal)) {
+                uart_publish_pose(&currentState, telemetry_sequence++, &firstGoal, 0);
+            } else {
+                uart_publish_pose(&currentState, telemetry_sequence++, NULL, 0);
+            }
         } else if(currentState.currentOp == SEEKING) {
             // make it GO
 
             for(int i=0;i<getPathLength();i++){
                 PathPoint currentGoal;
                 if (!getPathPoint(i, &currentGoal)) break;
+                uart_publish_pose(&currentState, telemetry_sequence++, &currentGoal, (uint16_t)i);
 
                 WheelSpeeds speeds = {0.f, 0.f};
                 uint16_t previous_time_cs = read_time_cs();
@@ -121,14 +127,15 @@ int main(void) {
                     set_left_motor_speed(speeds.V_l);
                     set_right_motor_speed(speeds.V_r);
                     if (current_time_cs % 20 == 0) {
-                        uart_publish_pose(&currentState, telemetry_sequence++);
+                        uart_publish_pose(&currentState, telemetry_sequence++, &currentGoal, (uint16_t)i);
                     }
                     
                 }while(!(speeds.V_l == 0.f && speeds.V_r == 0.f ));
+                uart_publish_pose(&currentState, telemetry_sequence++, &currentGoal, (uint16_t)i);
             }
 
             currentState.currentOp = WAITING;
-            uart_publish_pose(&currentState, telemetry_sequence++);
+            uart_publish_pose(&currentState, telemetry_sequence++, NULL, 0);
             
         }else if(currentState.currentOp  == PUSHING){
             //TO BE CONTINUED....
@@ -217,7 +224,7 @@ WheelSpeeds seek_apply_pid(double D_l, double D_r, PathPoint goal, double dt_sec
         omega = SEEK_Kp * E_heading + SEEK_Ki * I_heading + SEEK_Kd * derivative;
         // The proportional command becomes too small to overcome motor
         // friction near the heading tolerance. Keep both wheels moving until
-        // the turn is complete; this floor is not applied during travel.
+        // the turn is complete. The same wheel-speed floor applies to travel.
         const double minimum_omega = SEEK_MIN_WHEEL_SPEED_CM_S /
                                      (WHEEL_CENTER_SPACING_CM / 2.0);
         if (fabs(omega) < minimum_omega) {

@@ -59,3 +59,23 @@ speed in cm/s is `ticks_per_second * pi * 6.5 / 1220`. Test at the motor battery
 expect to use. For the floor test, also measure how far the robot actually
 travels: encoder speed can be high if a wheel slips, and the two wheel speeds
 may differ.
+
+For the minimum reliable in-place turn speed, flash `motor_turn_floor.hex`.
+Place the robot on a clear floor away from edges with its normal motor battery.
+The motors remain stopped until a command arrives. Send `a` through `i` for
+clockwise trials at commanded wheel speeds from 1.0 to 5.0 cm/s in 0.5 cm/s
+steps; uppercase `A` through `I` repeats them counterclockwise. Each trial
+stops after 750 ms and reports left and right encoder ticks; `s` stops early.
+Use `j`/`J` for 1.25 cm/s and `k`/`K` for 1.75 cm/s when narrowing the threshold.
+Start with `i` and `I`, then step downward until either wheel fails to move
+reliably. Confirm the body actually turns: encoder ticks alone cannot detect
+wheel slip. Restore the production firmware after testing.
+
+For the minimum reliable forward speed, flash `motor_forward_floor.hex` and
+place the robot on a clear floor with its normal motor battery. The motors stay
+stopped until commanded. Send `a` through `i` for 1.0 to 5.0 cm/s in 0.5 cm/s
+steps, `j` for 1.25 cm/s, or `k` for 1.75 cm/s. Each trial moves both wheels
+forward for at most 750 ms, then stops and prints each wheel's encoder ticks.
+Send `s` to stop early. Check that the robot body actually advances, and repeat
+near the lowest speed before choosing a controller minimum. Restore the
+production firmware after testing.

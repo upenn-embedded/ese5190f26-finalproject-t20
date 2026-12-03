@@ -3,7 +3,7 @@ import { toByteArray } from 'base64-js';
 import { decode } from 'jpeg-js';
 import { boundaryCorners, convexHull, pointInBoundary, polygonCentroid } from '../geometry';
 import { DetectedObject, Photo, Point, RectBoundary } from '../types';
-import { isMarkerBlue } from './tableMarkers';
+import { isMarkerBlue, isMarkerRed } from './tableMarkers';
 
 const MAX_SIDE = 1600;
 const CLOUD_SIDE = 1008;          // SAM 3 resizes every image to 1008 by 1008, so more pixels add nothing
@@ -146,7 +146,7 @@ function tableCrop(photo: Photo, boundary: RectBoundary) {
   return { originX, originY, width, height };
 }
 
-/* Drops detections at a table corner that are small or mostly marker blue, which are the tape markers. */
+/* Drops detections at a table corner that are small or mostly marker colored, which are the tape markers. */
 function withoutTapeMarkers(candidates: Candidate[], image: { data: Uint8Array; width: number; height: number }, boundary: RectBoundary) {
   const aspect = image.height / image.width;
   const corners = boundaryCorners(boundary, aspect);
@@ -165,7 +165,7 @@ function withoutTapeMarkers(candidates: Candidate[], image: { data: Uint8Array; 
         const offset = (y * image.width + x) * 4;
         const r = image.data[offset], g = image.data[offset + 1], b = image.data[offset + 2];
         inside++;
-        if (isMarkerBlue(r, g, b)) marker++;
+        if (isMarkerBlue(r, g, b) || isMarkerRed(r, g, b)) marker++;
       }
     }
     return inside === 0 || marker < inside * 0.4;
