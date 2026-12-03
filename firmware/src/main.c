@@ -16,6 +16,22 @@
 #include <constants.h>
 
 #define M_PI 3.14159265358979323846
+#define CONTROL_RATE_HZ 100UL
+
+static volatile uint16_t time_cs;
+
+ISR(TCB0_INT_vect) {
+    TCB0.INTFLAGS = TCB_CAPT_bm; //clear interrupt flag
+    time_cs++;
+}
+
+static uint16_t read_time_cs(void) {
+    uint16_t time_cs_snapshot;
+    ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+        time_cs_snapshot = time_cs;
+    }
+    return time_cs_snapshot;
+}
 
 void setup(void) {
     debug_uart_init();
@@ -24,6 +40,11 @@ void setup(void) {
     init_motor_driver();
     set_left_motor_duty(0, 0);
     set_right_motor_duty(0, 0);
+    TCB0.CTRLB = TCB_CNTMODE_INT_gc; //interrupt mode
+    TCB0.CCMP = (uint16_t)(F_CPU / CONTROL_RATE_HZ - 1UL);
+    TCB0.CNT = 0; //set count to 0
+    TCB0.INTCTRL = TCB_CAPT_bm; //enable compare interrupt
+    TCB0.CTRLA = TCB_ENABLE_bm; //enable timer
     sei(); // for motor readings
 }
 
@@ -58,12 +79,24 @@ int main(void) {
             // make it GO
 
             for(int i=0;i<getPathLength();i++){
-                PathPoint *currentGoal;
-                getPathPoint(i, currentGoal);
+                PathPoint currentGoal;
+                if (!getPathPoint(i, &currentGoal)) break;
 
                 WheelSpeeds speeds = {0.f, 0.f};
+                uint16_t previous_time_cs = read_time_cs();
 
-                while(!(speeds.V_l == 0.f && speeds.V_r == 0.f )){
+                do{
+                    //reads time elapsed since last control signal
+                    uint16_t current_time_cs;
+                    do {
+                        current_time_cs = read_time_cs();
+                    } while (current_time_cs == previous_time_cs);
+                    uint16_t elapsed_time_cs =
+                        (uint16_t)(current_time_cs - previous_time_cs);
+                    previous_time_cs = current_time_cs;
+
+                    double elapsed_seconds = (double)elapsed_time_cs * 0.01;
+
                     //take feedback
                     ATOMIC_BLOCK(ATOMIC_RESTORESTATE)
                     {
@@ -79,11 +112,12 @@ int main(void) {
                     double D_l = interrupt_to_distance(left_interrupt_count);
                     double D_r = interrupt_to_distance(right_interrupt_count);
                     
+
                     speeds = seek_apply_pid(
-                        D_l, D_r, *currentGoal, 0.5
+                        D_l, D_r, currentGoal, elapsed_seconds
                     );
                     
-                }
+                }while(!(speeds.V_l == 0.f && speeds.V_r == 0.f ));
             }
 
             
