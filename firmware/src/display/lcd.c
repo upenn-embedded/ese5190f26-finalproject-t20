@@ -153,25 +153,14 @@ void lcd_init(void)
     shown = 0xFF;
 }
 
-// Draw a 64x80 sprite scaled to 128x160
-static void draw_screen(const uint8_t *pixels,
-                        const uint16_t *palette)
+static void begin_screen_write(void)
 {
-    uint16_t colors[16];
-
-    // Load the color palette from flash
-    for (uint8_t i = 0; i < 16; i++) {
-        colors[i] = pgm_read_word(&palette[i]);
-    }
-
-    // Column address range
     command(0x2A,
         (const uint8_t[]){
             0, LCD_X_OFFSET,
             0, 127 + LCD_X_OFFSET
         }, 4);
 
-    // Row address range
     command(0x2B,
         (const uint8_t[]){
             0, LCD_Y_OFFSET,
@@ -179,42 +168,23 @@ static void draw_screen(const uint8_t *pixels,
         }, 4);
 
     PORTA.OUTCLR = LCD_CS;
-
-    // Start writing display memory
     PORTC.OUTCLR = LCD_DC;
     spi_write(0x2C);
     PORTC.OUTSET = LCD_DC;
+}
 
-    for (uint8_t y = 0; y < 80; y++) {
+// Draw a lossless RGB565 image from flash.
+static void draw_rle_screen(uint32_t address, uint16_t run_count)
+{
+    begin_screen_write();
 
-        // Repeat each row twice
-        for (uint8_t repeat = 0;
-             repeat < 2;
-             repeat++) {
-
-            for (uint8_t x = 0; x < 32; x++) {
-
-                uint8_t pair = pgm_read_byte(
-                    pixels + (uint16_t)y * 32 + x
-                );
-
-                uint16_t a = colors[pair >> 4];
-                uint16_t b = colors[pair & 0x0F];
-
-                // First pixel, repeated twice
-                spi_write(a >> 8);
-                spi_write((uint8_t)a);
-
-                spi_write(a >> 8);
-                spi_write((uint8_t)a);
-
-                // Second pixel, repeated twice
-                spi_write(b >> 8);
-                spi_write((uint8_t)b);
-
-                spi_write(b >> 8);
-                spi_write((uint8_t)b);
-            }
+    for (uint16_t run = 0; run < run_count; run++) {
+        uint8_t count = pgm_read_byte_far(address++);
+        uint8_t high = pgm_read_byte_far(address++);
+        uint8_t low = pgm_read_byte_far(address++);
+        for (uint8_t pixel = 0; pixel < count; pixel++) {
+            spi_write(high);
+            spi_write(low);
         }
     }
 
@@ -230,29 +200,19 @@ void lcd_show_state(RobotOp state)
     }
 
     switch (state) {
-
         case WAITING:
-            // Bubbles
-            draw_screen(
-                waiting_pixels,
-                waiting_palette
-            );
+            draw_rle_screen(
+                pgm_get_far_address(waiting_rgb565_rle), WAITING_RLE_RUNS);
             break;
 
         case SEEKING:
-            // Blossom
-            draw_screen(
-                seeking_pixels,
-                seeking_palette
-            );
+            draw_rle_screen(
+                pgm_get_far_address(seeking_rgb565_rle), SEEKING_RLE_RUNS);
             break;
 
         case PUSHING:
-            // Buttercup
-            draw_screen(
-                pushing_pixels,
-                pushing_palette
-            );
+            draw_rle_screen(
+                pgm_get_far_address(pushing_rgb565_rle), PUSHING_RLE_RUNS);
             break;
 
         default:
