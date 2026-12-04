@@ -4,6 +4,11 @@
 
 | MCU port | Package pin | Firmware signal | Peripheral connection |
 | --- | ---: | --- | --- |
+| PA4 | 48 | SPI0 MOSI | Display data input |
+| PA6 | 2 | SPI0 SCK | Display clock |
+| PA7 | 3 | Display chip select | Display CS |
+| PC4 | 16 | Display reset | Display reset |
+| PC5 | 17 | Display data/command | Display D/C |
 | PA2 | 46 | Left encoder yellow, edge interrupt | Left encoder yellow wire |
 | PA3 | 47 | Left encoder green, sampled | Left encoder green wire |
 | PD0 | 20 | Right encoder yellow, edge interrupt | Right encoder yellow wire |

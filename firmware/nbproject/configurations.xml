@@ -5,6 +5,8 @@
                    displayName="Header Files"
                    projectFiles="true">
       <itemPath>src/debug_uart/debug_uart.h</itemPath>
+      <itemPath>src/display/lcd.h</itemPath>
+      <itemPath>src/display/powerpuff_sprites.h</itemPath>
       <itemPath>src/processor/processor.h</itemPath>
       <itemPath>src/robot/path.h</itemPath>
       <itemPath>src/robot/state.h</itemPath>
@@ -21,6 +23,7 @@
                    displayName="Source Files"
                    projectFiles="true">
       <itemPath>src/debug_uart/debug_uart.c</itemPath>
+      <itemPath>src/display/lcd.c</itemPath>
       <itemPath>src/main.c</itemPath>
       <itemPath>src/robot/path.c</itemPath>
       <itemPath>src/robot/state.c</itemPath>

@@ -14,6 +14,7 @@
 #include <math.h>
 #include <stdbool.h>
 #include <constants.h>
+#include <display/lcd.h>
 
 #define M_PI 3.14159265358979323846
 #define CONTROL_RATE_HZ 100UL
@@ -185,10 +186,12 @@ static void run_push_command(GoToCommand command, uint16_t index,
 int main(void) {
     _PROTECTED_WRITE(CLKCTRL.MCLKCTRLB, 0);
     setup();
+    lcd_init();
     uint16_t telemetry_sequence = 0;
     uint16_t next_command = 0;
 
     while (1) {
+        lcd_show_state(currentState.currentOp);
         if (currentState.currentOp == WAITING) {
             receivePath();
             next_command = 0;
