@@ -57,7 +57,7 @@ typedef struct WheelSpeeds {
 
 void update_state(double D_l, double D_r);
 static WheelSpeeds seek_to_target(GoToCommand target, bool reverse, bool *aligning);
-WheelSpeeds push_to_target(GoToCommand target);
+static WheelSpeeds push_to_target(GoToCommand target, bool *aligning);
 
 static double wrap_angle(double angle) {
     double wrapped = fmod(angle, 2.0 * M_PI);
@@ -153,6 +153,7 @@ static void run_push_command(GoToCommand command, uint16_t index,
     PathPoint goal = telemetry_goal(command, false);
     uart_publish_pose(&currentState, (*telemetry_sequence)++, &goal, index);
     uint16_t previous_time_cs = read_time_cs();
+    bool aligning = true;
 
     while (1) {
         uint16_t current_time_cs;
@@ -170,7 +171,7 @@ static void run_push_command(GoToCommand command, uint16_t index,
         }
         update_state(interrupt_to_distance(left_count), interrupt_to_distance(right_count));
 
-        WheelSpeeds speeds = push_to_target(command);
+        WheelSpeeds speeds = push_to_target(command, &aligning);
         set_left_motor_speed(speeds.V_l);
         set_right_motor_speed(speeds.V_r);
         if (current_time_cs % 20 == 0) {
@@ -277,17 +278,17 @@ static WheelSpeeds seek_to_target(GoToCommand target, bool reverse, bool *aligni
     const double half_track = WHEEL_CENTER_SPACING_CM / 2.0;
     // Reserve steering headroom above the existing wheel-speed floor.
     const double min_speed = fmin(SEEK_MAX_SPEED_CM_S,
-        SEEK_MIN_WHEEL_SPEED_CM_S + SEEK_STEERING_MAX_OMEGA_RAD_S * half_track);
+        SEEK_MIN_WHEEL_SPEED_CM_S + STEERING_MAX_OMEGA_RAD_S * half_track);
 
     // Hysteresis: do not bounce between rotating and translating at one threshold.
     if (*aligning) {
         if (abs_error <= HEADING_TOLERANCE_RADS) *aligning = false;
-    } else if (abs_error >= SEEK_ALIGN_ENTER_RAD) {
+    } else if (abs_error >= ALIGN_ENTER_RAD) {
         *aligning = true;
     }
 
     if (*aligning) {
-        const double turn_speed = clamp_value(SEEK_HEADING_KP * abs_error * half_track,
+        const double turn_speed = clamp_value(HEADING_KP * abs_error * half_track,
             min_speed, SEEK_MAX_SPEED_CM_S);
         return wheel_speeds(0.0, copysign(turn_speed / half_track, error));
     }
@@ -297,12 +298,12 @@ static WheelSpeeds seek_to_target(GoToCommand target, bool reverse, bool *aligni
         min_speed, SEEK_MAX_SPEED_CM_S);
     const double v = reverse ? -speed : speed;
     // Limit angular speed, and keep both wheels moving in the travel direction.
-    const double max_delta = fmax(0.0, fmin(SEEK_STEERING_MAX_OMEGA_RAD_S * half_track,
+    const double max_delta = fmax(0.0, fmin(STEERING_MAX_OMEGA_RAD_S * half_track,
         fmin(0.35 * speed, speed - SEEK_MIN_WHEEL_SPEED_CM_S)));
     // Subtract the deadband so correction starts smoothly at its boundary.
     const double steering_error = copysign(
-        fmax(0.0, abs_error - SEEK_STEERING_DEADBAND_RAD), error);
-    const double delta = clamp_value(SEEK_HEADING_KP * steering_error * half_track,
+        fmax(0.0, abs_error - STEERING_DEADBAND_RAD), error);
+    const double delta = clamp_value(HEADING_KP * steering_error * half_track,
         -max_delta, max_delta);
     WheelSpeeds result = wheel_speeds(v, delta / half_track);
     const double peak = fmax(fabs(result.V_l), fabs(result.V_r));
@@ -313,21 +314,44 @@ static WheelSpeeds seek_to_target(GoToCommand target, bool reverse, bool *aligni
     }
     return result;
 }
-WheelSpeeds push_to_target(GoToCommand target){
-    double dx = target.xCm - currentState.location.x_cm;
-    double dy = target.yCm - currentState.location.y_cm;
-    double distance = sqrt(dx * dx + dy * dy);
+static WheelSpeeds push_to_target(GoToCommand target, bool *aligning) {
+    const double dx = target.xCm - currentState.location.x_cm;
+    const double dy = target.yCm - currentState.location.y_cm;
+    const double distance = sqrt(dx * dx + dy * dy);
     if (distance <= LOCATION_TOLERANCE_CM) return wheel_speeds(0.0, 0.0);
-    double error = wrap_angle(atan2(dy, dx) - currentState.heading_rad);
-    double v = 0.0, omega = 0.0;
-    if (fabs(error) > HEADING_TOLERANCE_RADS) {
-        omega = PUSH_Kp * error;
-        if (fabs(omega) < PUSH_MIN_OMEGA_RAD_S) omega = copysign(PUSH_MIN_OMEGA_RAD_S, error);
-        if (fabs(omega) > PUSH_MAX_OMEGA_RAD_S) omega = copysign(PUSH_MAX_OMEGA_RAD_S, omega);
-    } else {
-        v = PUSH_Kp * distance;
-        if (v < SEEK_MIN_WHEEL_SPEED_CM_S) v = SEEK_MIN_WHEEL_SPEED_CM_S;
-        if (v > PUSH_MAX_SPEED_CM_S) v = PUSH_MAX_SPEED_CM_S;
+
+    const double error = wrap_angle(atan2(dy, dx) - currentState.heading_rad);
+    const double abs_error = fabs(error);
+    const double half_track = WHEEL_CENTER_SPACING_CM / 2.0;
+    const double min_speed = fmin(PUSH_MAX_SPEED_CM_S,
+        SEEK_MIN_WHEEL_SPEED_CM_S + STEERING_MAX_OMEGA_RAD_S * half_track);
+
+    if (*aligning) {
+        if (abs_error <= HEADING_TOLERANCE_RADS) *aligning = false;
+    } else if (abs_error >= ALIGN_ENTER_RAD) {
+        *aligning = true;
     }
-    return wheel_speeds(v, omega);
+
+    if (*aligning) {
+        const double omega = copysign(clamp_value(PUSH_Kp * abs_error,
+            PUSH_MIN_OMEGA_RAD_S, PUSH_MAX_OMEGA_RAD_S), error);
+        return wheel_speeds(0.0, omega);
+    }
+
+    const double speed = clamp_value(PUSH_Kp * distance,
+        min_speed, PUSH_MAX_SPEED_CM_S);
+    const double max_delta = fmax(0.0, fmin(STEERING_MAX_OMEGA_RAD_S * half_track,
+        fmin(0.35 * speed, speed - SEEK_MIN_WHEEL_SPEED_CM_S)));
+    const double steering_error = copysign(
+        fmax(0.0, abs_error - STEERING_DEADBAND_RAD), error);
+    const double delta = clamp_value(HEADING_KP * steering_error * half_track,
+        -max_delta, max_delta);
+    WheelSpeeds result = wheel_speeds(speed, delta / half_track);
+    const double peak = fmax(result.V_l, result.V_r);
+    if (peak > PUSH_MAX_SPEED_CM_S) {
+        const double scale = PUSH_MAX_SPEED_CM_S / peak;
+        result.V_l *= scale;
+        result.V_r *= scale;
+    }
+    return result;
 }
