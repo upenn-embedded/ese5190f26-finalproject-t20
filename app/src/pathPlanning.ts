@@ -361,6 +361,10 @@ function robotPolygonFree(pose: Pose, obstacles: Point[][]): boolean {
   return polygonFree(robotPolygon(pose), obstacles);
 }
 
+export function robotFootprint(pose: RobotWaypoint): Point[] {
+  return robotPolygon({ x: pose.xCm, y: pose.yCm, heading: pose.headingRad });
+}
+
 function robotPolygon(pose: Pose): Point[] {
   const halfLength = ROBOT_LENGTH / 2, halfWidth = ROBOT_WIDTH / 2;
   return [

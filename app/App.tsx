@@ -6,8 +6,9 @@ import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, LayoutChangeEven
 import { BoundaryEditor } from './src/components/BoundaryEditor';
 import { ObjectEditor, ObjectEditorHandle } from './src/components/ObjectEditor';
 import { ObjectInfoList } from './src/components/ObjectInfoList';
+import { RoutePreviewBoard } from './src/components/RoutePreviewBoard';
 import { WaypointList } from './src/components/WaypointList';
-import { buildConfigurationGrid, configurationClearance } from './src/configurationGrid';
+import { buildConfigurationGrid, configurationBoundaryBlocked, configurationClearance } from './src/configurationGrid';
 import { detectObjects } from './src/detection/colorSegmentation';
 import { detectTableBoundary } from './src/detection/tableMarkers';
 import { fitImage } from './src/geometry';
@@ -18,7 +19,7 @@ import { objectsAfterMoves } from './src/planningBoard';
 import { buildRobotUpload, commandsForRoute, esp32Url } from './src/robotUpload';
 import { DetectedObject, ObjectPosition, Photo, RectBoundary, Size } from './src/types';
 
-type Step = 'start' | 'boundary' | 'detecting' | 'arrange' | 'planning';
+type Step = 'start' | 'boundary' | 'detecting' | 'arrange' | 'planning' | 'preview';
 type PlanningCycle = { selectedObjectId: string; completedIds: string[]; robotStart: RobotWaypoint; route: PlannedRoute | null };
 const INITIAL_BOUNDARY: RectBoundary = { cx: 0.5, cy: 0.5, width: 0.82, height: 0.64, rotation: 0 };
 const ARRANGE_BOUNDARY: RectBoundary = { cx: 0.5, cy: 0.5, width: 1, height: 1, rotation: 0 };
@@ -44,7 +45,7 @@ export default function App() {
   const [detectionPhase, setDetectionPhase] = useState<'objects' | 'crop'>('objects');
   const [isFindingMarkers, setIsFindingMarkers] = useState(false);
   const [markersFound, setMarkersFound] = useState(false);
-  const displayedPhoto = step === 'arrange' || step === 'planning' ? arrangePhoto : photo;
+  const displayedPhoto = step === 'arrange' || step === 'planning' || step === 'preview' ? arrangePhoto : photo;
   const eligibleObjects = useMemo(() => objects.filter((object) => {
     const position = arrangePositions.find((item) => item.id === object.id);
     return position && (position.dx !== 0 || position.dy !== 0);
@@ -56,6 +57,7 @@ export default function App() {
   const boardObjects = useMemo(() => objectsAfterMoves(objects, arrangePositions, completedIds), [objects, arrangePositions, completedIds]);
   const remainingObjects = useMemo(() => eligibleObjects.filter((object) => object.id !== selectedObjectId && !completedIds.includes(object.id)), [eligibleObjects, selectedObjectId, completedIds]);
   const allRoutesFound = eligibleObjects.length > 0 && planningCycles.length === eligibleObjects.length && planningCycles.every((cycle) => cycle.route?.status === 'found');
+  const previewCommands = useMemo(() => allRoutesFound ? planningCycles.flatMap((cycle) => cycle.route?.status === 'found' ? commandsForRoute(cycle.route, cycle.robotStart) : []) : [], [allRoutesFound, planningCycles]);
   const imageFrame = useMemo(() => displayedPhoto && canvas.width > 0 && canvas.height > 0
     ? fitImage(displayedPhoto.width, displayedPhoto.height, canvas.width, canvas.height)
     : null, [displayedPhoto, canvas]);
@@ -63,6 +65,12 @@ export default function App() {
     ? measureObjects(objects, arrangePositions)
     : [], [arrangePhoto, arrangePositions, objects]);
   const selectedMeasurement = objectMeasurements.find((item) => item.id === selectedObjectId);
+  const plannerBoundaryBlockedIds = useMemo(() => {
+    const movedIds = new Set(eligibleObjects.map((object) => object.id));
+    return objectMeasurements.filter((item) => movedIds.has(item.id) &&
+      configurationBoundaryBlocked(item.finalCentroidCm, configurationClearance(item.longestSpanCm)))
+      .map((item) => item.id);
+  }, [eligibleObjects, objectMeasurements]);
   const clearanceCm = selectedMeasurement ? configurationClearance(selectedMeasurement.longestSpanCm) : 0;
   const blockedGridRuns = useMemo(() => step === 'planning' && planningStep >= 1 && selectedObjectId
     ? buildConfigurationGrid(boardObjects, selectedObjectId, clearanceCm)
@@ -83,7 +91,11 @@ export default function App() {
       setPlanningStep((planningStep + 1) as 0 | 1 | 2);
       return;
     }
-    if (plannedRoute?.status !== 'found' || !remainingObjects.length) return;
+    if (plannedRoute?.status !== 'found') return;
+    if (!remainingObjects.length) {
+      if (allRoutesFound) setStep('preview');
+      return;
+    }
     if (planningCycles[cycleIndex + 1]) {
       setCycleIndex(cycleIndex + 1);
       setPlanningStep(0);
@@ -99,14 +111,14 @@ export default function App() {
     setPlanningCycles((cycles) => [...cycles, next]);
     setCycleIndex(cycleIndex + 1);
     setPlanningStep(0);
-  }, [planningStep, plannedRoute, remainingObjects, planningCycles, cycleIndex, completedIds, selectedObjectId]);
+  }, [planningStep, plannedRoute, remainingObjects, allRoutesFound, planningCycles, cycleIndex, completedIds, selectedObjectId]);
 
   useEffect(() => {
     if (step !== 'planning' || !autoAdvance) return;
-    if (planningStep === 2 && (plannedRoute?.status !== 'found' || !remainingObjects.length)) return;
+    if (planningStep === 2 && plannedRoute?.status !== 'found') return;
     const timer = setTimeout(advancePlanning, 0);
     return () => clearTimeout(timer);
-  }, [step, autoAdvance, planningStep, plannedRoute, remainingObjects, advancePlanning]);
+  }, [step, autoAdvance, planningStep, plannedRoute, advancePlanning]);
 
   const choosePhoto = async (camera: boolean) => {
     const permission = camera ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -254,8 +266,8 @@ export default function App() {
     <KeyboardAvoidingView style={styles.editorScreen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <StatusBar style="light" />
       <View style={styles.editorHeader}>
-        <Pressable hitSlop={12} onPress={() => setStep(step === 'planning' ? 'arrange' : step === 'arrange' ? 'boundary' : 'start')}><Text style={styles.headerAction}>{step === 'planning' ? 'Back' : step === 'arrange' ? 'Boundary' : 'Cancel'}</Text></Pressable>
-        <Text style={styles.headerTitle}>{step === 'planning' ? 'Path Planning' : step === 'arrange' ? 'Arrange' : 'Set Table'}</Text>
+        <Pressable hitSlop={12} onPress={() => { if (step === 'preview') { setAutoAdvance(false); setStep('planning'); } else setStep(step === 'planning' ? 'arrange' : step === 'arrange' ? 'boundary' : 'start'); }}><Text style={styles.headerAction}>{step === 'planning' || step === 'preview' ? 'Back' : step === 'arrange' ? 'Boundary' : 'Cancel'}</Text></Pressable>
+        <Text style={styles.headerTitle}>{step === 'preview' ? 'Route Preview' : step === 'planning' ? 'Path Planning' : step === 'arrange' ? 'Arrange' : 'Set Table'}</Text>
         {step === 'boundary' ? <Pressable hitSlop={12} onPress={runDetection}><Text style={styles.headerActionStrong}>Detect</Text></Pressable>
           : step === 'arrange' ? <Pressable hitSlop={12} disabled={!eligibleObjects.length} onPress={startPlanning}><Text style={[styles.headerActionStrong, !eligibleObjects.length && styles.headerActionDisabled]}>Start</Text></Pressable> : <View style={{ width: 44 }} />}
       </View>
@@ -265,7 +277,8 @@ export default function App() {
             {step === 'boundary' || step === 'detecting' ? <>
               <Image source={{ uri: displayedPhoto.uri }} style={StyleSheet.absoluteFill} resizeMode="stretch" />
               <BoundaryEditor boundary={boundary} onChange={setBoundary} width={imageFrame.width} height={imageFrame.height} disabled={step === 'detecting'} />
-            </> : <ObjectEditor ref={editorRef} photo={displayedPhoto} boundary={ARRANGE_BOUNDARY} objects={objects} width={imageFrame.width} height={imageFrame.height} onHistoryChange={setHistoryState} onPositionsChange={setArrangePositions} readOnly={step === 'planning'} selectedObjectId={step === 'planning' ? selectedObjectId : null} completedObjectIds={step === 'planning' ? completedIds : []} blockedGridRuns={blockedGridRuns} plannedRoute={step === 'planning' && planningStep === 2 ? plannedRoute : null} />}
+            </> : step === 'preview' ? <RoutePreviewBoard photo={displayedPhoto} boundary={ARRANGE_BOUNDARY} objects={objects} cycles={planningCycles} width={imageFrame.width} height={imageFrame.height} />
+              : <ObjectEditor ref={editorRef} photo={displayedPhoto} boundary={ARRANGE_BOUNDARY} objects={objects} width={imageFrame.width} height={imageFrame.height} onHistoryChange={setHistoryState} onPositionsChange={setArrangePositions} readOnly={step === 'planning'} robotPose={step === 'planning' ? currentCycle?.robotStart : INITIAL_ROBOT_POSE} selectedObjectId={step === 'planning' ? selectedObjectId : null} completedObjectIds={step === 'planning' ? completedIds : []} plannerBoundaryBlockedIds={step === 'arrange' ? plannerBoundaryBlockedIds : []} blockedGridRuns={blockedGridRuns} plannedRoute={step === 'planning' && planningStep === 2 ? plannedRoute : null} />}
           </View>
         )}
         {step === 'detecting' && <View style={styles.detectingOverlay}><View style={styles.detectingCard}>
@@ -282,17 +295,21 @@ export default function App() {
         <View style={styles.stepControls}>
           <Pressable disabled={planningStep === 0 && cycleIndex === 0} onPress={() => { setAutoAdvance(false); if (planningStep > 0) setPlanningStep((current) => (current - 1) as 0 | 1 | 2); else { setCycleIndex((index) => index - 1); setPlanningStep(2); } }}><Text style={[styles.stepControl, planningStep === 0 && cycleIndex === 0 && styles.stepControlDisabled]}>Previous</Text></Pressable>
           <Pressable onPress={() => setAutoAdvance((current) => !current)}><Text style={styles.stepControl}>Auto-advance: {autoAdvance ? 'On' : 'Off'}</Text></Pressable>
-          <Pressable disabled={planningStep === 2 && (plannedRoute?.status !== 'found' || !remainingObjects.length)} onPress={advancePlanning}><Text style={[styles.stepControl, planningStep === 2 && (plannedRoute?.status !== 'found' || !remainingObjects.length) && styles.stepControlDisabled]}>Next</Text></Pressable>
+          <Pressable disabled={planningStep === 2 && plannedRoute?.status !== 'found'} onPress={advancePlanning}><Text style={[styles.stepControl, planningStep === 2 && plannedRoute?.status !== 'found' && styles.stepControlDisabled]}>{planningStep === 2 && allRoutesFound && cycleIndex === planningCycles.length - 1 ? 'Preview' : 'Next'}</Text></Pressable>
         </View>
-        {planningStep === 2 && allRoutesFound && cycleIndex === planningCycles.length - 1 && <View style={styles.sendPanel}>
+      </View>}
+      {step === 'preview' && <>
+        <View style={styles.previewInfo}><Text style={styles.stepTitle}>All {eligibleObjects.length} object routes planned</Text><Text style={styles.stepDetail}>Illustrative playback · Blue: robot · Yellow: object</Text></View>
+        <WaypointList commands={previewCommands} showObjectNumbers />
+        <View style={styles.sendPanel}>
           <TextInput accessibilityLabel="ESP32 IP address" placeholder="ESP32 IP address" placeholderTextColor="#777A82" value={espIpAddress} onChangeText={(value) => { setEspIpAddress(value); setSendStatus(null); }} autoCapitalize="none" autoCorrect={false} style={styles.ipInput} />
           <Pressable disabled={isSending} onPress={sendRobotWaypoints} style={[styles.sendButton, isSending && styles.sendButtonDisabled]}>
-            {isSending ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.sendButtonText}>Send</Text>}
+            {isSending ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.sendButtonText}>Send to ESP32</Text>}
           </Pressable>
           {sendStatus && <Text style={styles.sendStatus}>{sendStatus}</Text>}
-        </View>}
-      </View>}
-      {step === 'arrange' && <ObjectInfoList items={objectMeasurements} onRemove={removeObject} />}
+        </View>
+      </>}
+      {step === 'arrange' && <ObjectInfoList items={objectMeasurements} plannerBoundaryBlockedIds={plannerBoundaryBlockedIds} onRemove={removeObject} />}
       {step === 'arrange' && <View style={styles.toolBar}>
         <ToolButton label="Undo" glyph="↶" disabled={!historyState.canUndo} onPress={() => editorRef.current?.undo()} />
         <ToolButton label="Redo" glyph="↷" disabled={!historyState.canRedo} onPress={() => editorRef.current?.redo()} />
@@ -344,7 +361,8 @@ const styles = StyleSheet.create({
   stepTitle: { color: '#F4F4F6', fontSize: 15, fontWeight: '600', textAlign: 'center' },
   stepDetail: { color: '#AEB0B6', fontSize: 12, marginTop: 4, textAlign: 'center' },
   stepControls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12 },
-  sendPanel: { marginTop: 16, gap: 8 },
+  previewInfo: { paddingTop: 10, paddingBottom: 8, backgroundColor: '#121316', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#2A2B2E' },
+  sendPanel: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: Platform.OS === 'ios' ? 30 : 16, gap: 8, backgroundColor: '#121316' },
   ipInput: { minHeight: 44, borderRadius: 9, borderWidth: StyleSheet.hairlineWidth, borderColor: '#55575D', color: '#F4F4F6', paddingHorizontal: 12, fontSize: 15 },
   sendButton: { minHeight: 44, borderRadius: 9, backgroundColor: '#0A84FF', alignItems: 'center', justifyContent: 'center' },
   sendButtonDisabled: { opacity: 0.6 },

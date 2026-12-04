@@ -6,15 +6,16 @@ import Svg, { Circle, ClipPath, Defs, Image as SvgImage, Line, Polygon, Polyline
 import { CELL_SIDE, TABLE_LENGTH, TABLE_WIDTH } from '../constants';
 import { GridRun } from '../configurationGrid';
 import { boundaryCorners, pointInBoundary, polygonsOverlap } from '../geometry';
-import { PlannedRoute } from '../pathPlanning';
+import { PlannedRoute, RobotWaypoint, robotFootprint } from '../pathPlanning';
+import { PreviewRouteTrace } from '../previewTimeline';
 import { tableAxes } from '../tableCoordinates';
 import { DetectedObject, ObjectPosition, Photo, Point, RectBoundary } from '../types';
 
 export type ObjectEditorHandle = { undo: () => void; redo: () => void; reset: () => void; removeObject: (id: string) => void; canUndo: boolean; canRedo: boolean };
-type Props = { photo: Photo; boundary: RectBoundary; objects: DetectedObject[]; width: number; height: number; readOnly?: boolean; selectedObjectId?: string | null; completedObjectIds?: string[]; blockedGridRuns?: GridRun[]; plannedRoute?: PlannedRoute | null; onHistoryChange?: (state: { canUndo: boolean; canRedo: boolean }) => void; onPositionsChange?: (positions: ObjectPosition[]) => void };
+type Props = { photo: Photo; boundary: RectBoundary; objects: DetectedObject[]; width: number; height: number; readOnly?: boolean; robotPose?: RobotWaypoint; routePreview?: { positions: ObjectPosition[]; routes: PreviewRouteTrace[] }; selectedObjectId?: string | null; completedObjectIds?: string[]; plannerBoundaryBlockedIds?: string[]; blockedGridRuns?: GridRun[]; plannedRoute?: PlannedRoute | null; onHistoryChange?: (state: { canUndo: boolean; canRedo: boolean }) => void; onPositionsChange?: (positions: ObjectPosition[]) => void };
 const AnimatedLine = Animated.createAnimatedComponent(Line);
 
-export const ObjectEditor = forwardRef<ObjectEditorHandle, Props>(function ObjectEditor({ photo, boundary, objects, width, height, readOnly = false, selectedObjectId, completedObjectIds = [], blockedGridRuns = [], plannedRoute, onHistoryChange, onPositionsChange }, ref) {
+export const ObjectEditor = forwardRef<ObjectEditorHandle, Props>(function ObjectEditor({ photo, boundary, objects, width, height, readOnly = false, robotPose, routePreview, selectedObjectId, completedObjectIds = [], plannerBoundaryBlockedIds = [], blockedGridRuns = [], plannedRoute, onHistoryChange, onPositionsChange }, ref) {
   const initial = useMemo(() => objects.map((o) => ({ id: o.id, dx: 0, dy: 0 })), [objects]);
   const [positions, setPositions] = useState<ObjectPosition[]>(initial);
   const [preview, setPreview] = useState<{ id: string; dx: number; dy: number; valid: boolean } | null>(null);
@@ -26,10 +27,12 @@ export const ObjectEditor = forwardRef<ObjectEditorHandle, Props>(function Objec
     return boundaryGridLines(boundary, height / width, horizontalCm, verticalCm);
   }, [boundary, height, width]);
   const dashOffset = useRef(new Animated.Value(0)).current;
+  const isRoutePreview = routePreview !== undefined;
 
   useEffect(() => { onPositionsChange?.(positions); }, [onPositionsChange, positions]);
 
   useEffect(() => {
+    if (isRoutePreview) return;
     const animation = Animated.loop(Animated.timing(dashOffset, {
       toValue: -14,
       duration: 650,
@@ -39,7 +42,7 @@ export const ObjectEditor = forwardRef<ObjectEditorHandle, Props>(function Objec
     }));
     animation.start();
     return () => animation.stop();
-  }, [dashOffset]);
+  }, [dashOffset, isRoutePreview]);
 
   const notify = () => onHistoryChange?.({ canUndo: historyIndex.current > 0, canRedo: historyIndex.current < history.current.length - 1 });
   const applyHistory = (index: number) => { historyIndex.current = index; setPositions(history.current[index].map((p) => ({ ...p }))); setTimeout(notify, 0); };
@@ -58,6 +61,7 @@ export const ObjectEditor = forwardRef<ObjectEditorHandle, Props>(function Objec
 
   const getSavedPosition = (id: string) => positions.find((p) => p.id === id) ?? { id, dx: 0, dy: 0 };
   const getPosition = (id: string) => {
+    if (routePreview) return routePreview.positions.find((position) => position.id === id) ?? { id, dx: 0, dy: 0 };
     if (readOnly && selectedObjectId !== id && !completedObjectIds.includes(id)) return { id, dx: 0, dy: 0 };
     const saved = getSavedPosition(id);
     return preview?.id === id ? { ...saved, dx: preview.dx, dy: preview.dy } : saved;
@@ -92,13 +96,22 @@ export const ObjectEditor = forwardRef<ObjectEditorHandle, Props>(function Objec
         {objects.map((object) => { const p = getPosition(object.id); return <ClipPath id={`clip-${object.id}`} key={object.id}><Polygon points={pointsString(movedPolygon(object, p.dx, p.dy), width, height)} /></ClipPath>; })}
       </Defs>
       {objects.map((object) => { const p = getPosition(object.id); return <SvgImage key={`image-${object.id}`} href={{ uri: photo.uri }} x={p.dx * width} y={p.dy * height} width={width} height={height} preserveAspectRatio="none" clipPath={`url(#clip-${object.id})`} />; })}
-      {gridLines.map((line, index) => <Line key={`grid-${index}`} x1={line.start.x * width} y1={line.start.y * height} x2={line.end.x * width} y2={line.end.y * height} stroke="rgba(255,255,255,0.42)" strokeWidth={1} clipPath="url(#table-boundary-clip)" />)}
+      {!routePreview && gridLines.map((line, index) => <Line key={`grid-${index}`} x1={line.start.x * width} y1={line.start.y * height} x2={line.end.x * width} y2={line.end.y * height} stroke="rgba(255,255,255,0.42)" strokeWidth={1} clipPath="url(#table-boundary-clip)" />)}
+      {routePreview?.routes.map((route, index) => <Fragment key={`preview-route-${index}`}>
+        <Polyline points={cmPointsString(route.approach, width, height)} fill="none" stroke="#5CADFF" strokeWidth={2.5} strokeDasharray="6 4" opacity={0.65} />
+        <Polyline points={cmPointsString(route.robot, width, height)} fill="none" stroke="#5CADFF" strokeWidth={2.5} opacity={0.65} />
+        <Polyline points={cmPointsString(route.object, width, height)} fill="none" stroke="#FFD60A" strokeWidth={3} opacity={0.75} />
+      </Fragment>)}
       {plannedRoute?.status === 'found' && <>
         <Polyline points={cmPointsString(plannedRoute.approach, width, height)} fill="none" stroke="#5CADFF" strokeWidth={3} strokeDasharray="6 4" />
         <Polyline points={cmPointsString(plannedRoute.robot, width, height)} fill="none" stroke="#5CADFF" strokeWidth={3} />
         <Polyline points={cmPointsString(plannedRoute.object, width, height)} fill="none" stroke="#FFD60A" strokeWidth={4} />
       </>}
-      {objects.map((object) => {
+      {robotPose && <Fragment>
+        <Polygon points={cmPointsString(robotFootprint(robotPose), width, height)} fill="rgba(92,173,255,0.16)" stroke="#5CADFF" strokeWidth={2.5} strokeDasharray="6 4" />
+        <Circle cx={robotPose.xCm / TABLE_LENGTH * width} cy={robotPose.yCm / TABLE_WIDTH * height} r={4} fill="#5CADFF" stroke="#FFFFFF" strokeWidth={1.5} />
+      </Fragment>}
+      {!routePreview && objects.map((object) => {
         const position = getPosition(object.id);
         if (Math.abs(position.dx) + Math.abs(position.dy) < 0.0005 || (readOnly && completedObjectIds.includes(object.id)) || (plannedRoute?.status === 'found' && object.id === selectedObjectId)) return null;
         const origin = object.centroid;
@@ -108,7 +121,8 @@ export const ObjectEditor = forwardRef<ObjectEditorHandle, Props>(function Objec
         const position = getPosition(object.id);
         const active = preview?.id === object.id;
         const valid = active ? preview.valid : isValid(object.id, position.dx, position.dy);
-        return <Polygon key={`outline-${object.id}`} points={pointsString(movedPolygon(object, position.dx, position.dy), width, height)} fill={valid ? (active ? 'rgba(48,209,88,0.13)' : 'rgba(10,132,255,0.07)') : 'rgba(255,69,58,0.18)'} stroke={valid ? (active ? '#30D158' : object.color) : '#FF453A'} strokeWidth={active || !valid ? 3 : 2} />;
+        const plannerBlocked = !active && plannerBoundaryBlockedIds.includes(object.id);
+        return <Polygon key={`outline-${object.id}`} points={pointsString(movedPolygon(object, position.dx, position.dy), width, height)} fill={valid ? (plannerBlocked ? 'rgba(255,159,10,0.13)' : active ? 'rgba(48,209,88,0.13)' : 'rgba(10,132,255,0.07)') : 'rgba(255,69,58,0.18)'} stroke={valid ? (plannerBlocked ? '#FF9F0A' : active ? '#30D158' : object.color) : '#FF453A'} strokeWidth={active || !valid || plannerBlocked ? 3 : 2} />;
       })}
       {selectedObjectId && objects.filter((object) => object.id === selectedObjectId).map((object) => {
         const position = getPosition(object.id);
@@ -120,7 +134,8 @@ export const ObjectEditor = forwardRef<ObjectEditorHandle, Props>(function Objec
       {objects.map((object) => {
         const position = getPosition(object.id);
         const centroid = object.centroid;
-        return <Circle key={`centroid-${object.id}`} cx={(centroid.x + position.dx) * width} cy={(centroid.y + position.dy) * height} r={5} fill={object.color} stroke="#FFFFFF" strokeWidth={2} />;
+        const plannerBlocked = preview?.id !== object.id && plannerBoundaryBlockedIds.includes(object.id);
+        return <Circle key={`centroid-${object.id}`} cx={(centroid.x + position.dx) * width} cy={(centroid.y + position.dy) * height} r={plannerBlocked ? 7 : 5} fill={object.color} stroke={plannerBlocked ? '#FF9F0A' : '#FFFFFF'} strokeWidth={plannerBlocked ? 3 : 2} />;
       })}
       <Polygon points={boundaryPoints} fill="none" stroke="rgba(0,0,0,0.5)" strokeWidth={4} />
       <Polygon points={boundaryPoints} fill="none" stroke="#FFFFFF" strokeWidth={2} />

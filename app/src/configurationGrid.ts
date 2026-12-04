@@ -7,6 +7,19 @@ export function configurationClearance(selectedObjectSpanCm: number): number {
   return Math.max(Math.hypot(ROBOT_LENGTH, ROBOT_WIDTH), selectedObjectSpanCm) / 2;
 }
 
+function boundaryCellBlocked(column: number, row: number, clearanceCm: number): boolean {
+  const x = Math.min((column + 0.5) * CELL_SIDE, TABLE_LENGTH);
+  const y = Math.min((row + 0.5) * CELL_SIDE, TABLE_WIDTH);
+  return Math.min(x, TABLE_LENGTH - x, y, TABLE_WIDTH - y) <= clearanceCm;
+}
+
+export function configurationBoundaryBlocked(centerCm: Point, clearanceCm: number): boolean {
+  const column = Math.floor(centerCm.x / CELL_SIDE);
+  const row = Math.floor(centerCm.y / CELL_SIDE);
+  if (column < 0 || row < 0 || column >= Math.ceil(TABLE_LENGTH / CELL_SIDE) || row >= Math.ceil(TABLE_WIDTH / CELL_SIDE)) return true;
+  return boundaryCellBlocked(column, row, clearanceCm);
+}
+
 export function buildConfigurationGrid(objects: DetectedObject[], selectedObjectId: string, clearanceCm: number): GridRun[] {
   const columns = Math.ceil(TABLE_LENGTH / CELL_SIDE);
   const rows = Math.ceil(TABLE_WIDTH / CELL_SIDE);
@@ -20,7 +33,7 @@ export function buildConfigurationGrid(objects: DetectedObject[], selectedObject
     for (let column = 0; column <= columns; column++) {
       const x = Math.min((column + 0.5) * CELL_SIDE, TABLE_LENGTH);
       const blocked = column < columns && (
-        Math.min(x, TABLE_LENGTH - x, y, TABLE_WIDTH - y) <= clearanceCm ||
+        boundaryCellBlocked(column, row, clearanceCm) ||
         obstacles.some((polygon) => distanceToPolygon({ x, y }, polygon) <= clearanceCm)
       );
       if (blocked && firstColumn < 0) firstColumn = column;

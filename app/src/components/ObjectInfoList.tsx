@@ -1,9 +1,9 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ObjectMeasurement } from '../objectMeasurements';
 
-type Props = { items: ObjectMeasurement[]; onRemove: (id: string) => void };
+type Props = { items: ObjectMeasurement[]; plannerBoundaryBlockedIds: string[]; onRemove: (id: string) => void };
 
-export function ObjectInfoList({ items, onRemove }: Props) {
+export function ObjectInfoList({ items, plannerBoundaryBlockedIds, onRemove }: Props) {
   return <View style={styles.panel}>
     <View style={styles.header}>
       <Text style={styles.title}>Objects ({items.length})</Text>
@@ -24,6 +24,7 @@ export function ObjectInfoList({ items, onRemove }: Props) {
           <Text style={styles.position}>Initial centroid  {formatPoint(item.initialCentroidCm)}</Text>
           <Text style={styles.position}>Final centroid  {formatPoint(item.finalCentroidCm)}</Text>
         </View>
+        {plannerBoundaryBlockedIds.includes(item.id) && <Text style={styles.warning}>Target center is too close to the table edge for path planning. Move it inward.</Text>}
       </View>)}
     </ScrollView>
   </View>;
@@ -50,4 +51,5 @@ const styles = StyleSheet.create({
   removeLabel: { color: '#FF6961', fontSize: 12, fontWeight: '600' },
   positions: { paddingLeft: 16, marginTop: 5, flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 3 },
   position: { color: '#AEB0B6', fontSize: 11, fontVariant: ['tabular-nums'] },
+  warning: { color: '#FFB340', fontSize: 12, lineHeight: 16, marginTop: 5, paddingLeft: 16 },
 });
