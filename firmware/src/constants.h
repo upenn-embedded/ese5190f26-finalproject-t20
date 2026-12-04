@@ -16,8 +16,18 @@
 #define SEEK_MIN_OMEGA_RAD_S (2.0 * SEEK_MIN_WHEEL_SPEED_CM_S / WHEEL_CENTER_SPACING_CM)
 #define SEEK_MAX_OMEGA_RAD_S (2.0 * WHEEL_TOP_SPEED_CM_S / WHEEL_CENTER_SPACING_CM)
 
+
+// Configuration B: verify minimum reliable speed on the assembled robot.
+#define SEEK_ALIGN_ENTER_RAD 0.26
+#define SEEK_STEERING_DEADBAND_RAD 0.035 // 2 degrees
+#define SEEK_STEERING_MAX_OMEGA_RAD_S 0.08
 #define SEEK_Kp 0.4
-#define SEEK_Ki 0.01
+#define SEEK_HEADING_KP 0.8
+#define SEEK_MAX_SPEED_CM_S 4.0
+#define SEEK_NAV_TOLERANCE_CM 1.0
+#define SEEK_TIMEOUT_CS 4500U
+#define SEEK_STALL_WINDOW_CS 150U
+#define SEEK_STALL_MIN_TICKS 20U
 
 #define PUSH_Kp 0.5
 #define PUSH_MAX_SPEED_CM_S 5.0

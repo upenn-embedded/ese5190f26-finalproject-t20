@@ -55,7 +55,7 @@ typedef struct WheelSpeeds {
 } WheelSpeeds;
 
 void update_state(double D_l, double D_r);
-WheelSpeeds seek_to_target(GoToCommand target, bool reverse, double dt_seconds);
+static WheelSpeeds seek_to_target(GoToCommand target, bool reverse, bool *aligning);
 WheelSpeeds push_to_target(GoToCommand target);
 
 static double wrap_angle(double angle) {
@@ -85,18 +85,22 @@ static PathPoint telemetry_goal(GoToCommand target, bool reverse) {
     return (PathPoint){target.xCm, target.yCm, heading};
 }
 
-static void run_seek_command(GoToCommand command, uint16_t index, bool reverse,
+static bool run_seek_command(GoToCommand command, uint16_t index, bool reverse,
                              uint16_t *telemetry_sequence) {
     PathPoint goal = telemetry_goal(command, reverse);
     uart_publish_pose(&currentState, (*telemetry_sequence)++, &goal, index);
     uint16_t previous_time_cs = read_time_cs();
-
+    const uint16_t started_cs = previous_time_cs;
+    uint16_t stall_start_cs = previous_time_cs;
+    uint16_t last_telemetry_cs = previous_time_cs;
+    uint32_t movement_ticks = 0;
+    bool aligning = true; // Reset explicitly for every waypoint.
+    bool reached = false;
     while (1) {
         uint16_t current_time_cs;
         do {
             current_time_cs = read_time_cs();
         } while (current_time_cs == previous_time_cs);
-        double dt_seconds = (uint16_t)(current_time_cs - previous_time_cs) * 0.01;
         previous_time_cs = current_time_cs;
 
         int32_t left_count, right_count;
@@ -107,19 +111,40 @@ static void run_seek_command(GoToCommand command, uint16_t index, bool reverse,
             interrupts_since_last_rotation[1] = 0;
         }
         update_state(interrupt_to_distance(left_count), interrupt_to_distance(right_count));
+        movement_ticks += (uint32_t)fabs((double)left_count) +
+                          (uint32_t)fabs((double)right_count);
 
-        WheelSpeeds speeds = seek_to_target(command, reverse, dt_seconds);
+        WheelSpeeds speeds = seek_to_target(command, reverse, &aligning);
+        if (speeds.V_l == 0.0 && speeds.V_r == 0.0) {
+            reached = true;
+            break;
+        }
+        if ((uint16_t)(current_time_cs - started_cs) >= SEEK_TIMEOUT_CS) {
+            break;
+        }
+        if ((uint16_t)(current_time_cs - stall_start_cs) >= SEEK_STALL_WINDOW_CS) {
+            if (movement_ticks < SEEK_STALL_MIN_TICKS) break;
+            movement_ticks = 0;
+            stall_start_cs = current_time_cs;
+        }
+
         set_left_motor_speed(speeds.V_l);
         set_right_motor_speed(speeds.V_r);
-
-        if (current_time_cs % 20 == 0) {
+        if ((uint16_t)(current_time_cs - last_telemetry_cs) >= 20U) {
+            last_telemetry_cs = current_time_cs;
             goal = telemetry_goal(command, reverse);
             uart_publish_pose(&currentState, (*telemetry_sequence)++, &goal, index);
         }
-        if (speeds.V_l == 0.0 && speeds.V_r == 0.0) break;
+    }
+    // Stop before reporting success or a fault. Do not continue a failed path.
+    set_left_motor_speed(0.0);
+    set_right_motor_speed(0.0);
+    if (!reached) {
+        printf("SEEK aborted: timeout or insufficient encoder motion\n");
     }
     goal = telemetry_goal(command, reverse);
     uart_publish_pose(&currentState, (*telemetry_sequence)++, &goal, index);
+    return reached;
 }
 
 static void run_push_command(GoToCommand command, uint16_t index,
@@ -176,7 +201,12 @@ int main(void) {
                 continue;
             }
             bool reverse = choose_reverse(command);
-            run_seek_command(command, next_command, reverse, &telemetry_sequence);
+            if (!run_seek_command(command, next_command, reverse, &telemetry_sequence)) {
+                next_command = getPathLength();
+                currentState.currentOp = WAITING;
+                uart_publish_pose(&currentState, telemetry_sequence++, NULL, 0);
+                continue;
+            }
             next_command++;
             if (command.eventType == EVENT_CAPTURE) currentState.currentOp = PUSHING;
             if (next_command >= getPathLength()) currentState.currentOp = WAITING;
@@ -223,41 +253,62 @@ static WheelSpeeds wheel_speeds(double v, double omega) {
     };
 }
 
-WheelSpeeds seek_to_target(GoToCommand target, bool reverse, double dt_seconds){
-    static double I_distance = 0.0, I_heading = 0.0;
-    static float previous_x, previous_y;
-    static bool initialized = false;
-    if (!initialized || target.xCm != previous_x || target.yCm != previous_y) {
-        I_distance = I_heading = 0.0;
-        previous_x = target.xCm;
-        previous_y = target.yCm;
-        initialized = true;
+static double clamp_value(double value, double lo, double hi) {
+    if (value < lo) return lo;
+    if (value > hi) return hi;
+    return value;
+}
+
+static WheelSpeeds seek_to_target(GoToCommand target, bool reverse, bool *aligning) {
+    const double dx = target.xCm - currentState.location.x_cm;
+    const double dy = target.yCm - currentState.location.y_cm;
+    const double distance = sqrt(dx * dx + dy * dy);
+    // Keep the original tighter tolerance for object capture.
+    const double tolerance = target.eventType == EVENT_CAPTURE ?
+        LOCATION_TOLERANCE_CM : SEEK_NAV_TOLERANCE_CM;
+    if (distance <= tolerance) return wheel_speeds(0.0, 0.0);
+
+    const double heading = atan2(dy, dx) + (reverse ? M_PI : 0.0);
+    const double error = wrap_angle(heading - currentState.heading_rad);
+    const double abs_error = fabs(error);
+    const double half_track = WHEEL_CENTER_SPACING_CM / 2.0;
+    // Reserve steering headroom above the existing wheel-speed floor.
+    const double min_speed = fmin(SEEK_MAX_SPEED_CM_S,
+        SEEK_MIN_WHEEL_SPEED_CM_S + SEEK_STEERING_MAX_OMEGA_RAD_S * half_track);
+
+    // Hysteresis: do not bounce between rotating and translating at one threshold.
+    if (*aligning) {
+        if (abs_error <= HEADING_TOLERANCE_RADS) *aligning = false;
+    } else if (abs_error >= SEEK_ALIGN_ENTER_RAD) {
+        *aligning = true;
     }
-    double dx = target.xCm - currentState.location.x_cm;
-    double dy = target.yCm - currentState.location.y_cm;
-    double distance = sqrt(dx * dx + dy * dy);
-    if (distance <= LOCATION_TOLERANCE_CM) {
-        I_distance = I_heading = 0.0;
-        return wheel_speeds(0.0, 0.0);
+
+    if (*aligning) {
+        const double turn_speed = clamp_value(SEEK_HEADING_KP * abs_error * half_track,
+            min_speed, SEEK_MAX_SPEED_CM_S);
+        return wheel_speeds(0.0, copysign(turn_speed / half_track, error));
     }
-    double heading = atan2(dy, dx) + (reverse ? M_PI : 0.0);
-    double error = wrap_angle(heading - currentState.heading_rad);
-    double v = 0.0, omega = 0.0;
-    if (fabs(error) > HEADING_TOLERANCE_RADS) {
-        I_distance = 0.0;
-        I_heading += error * dt_seconds;
-        omega = SEEK_Kp * error + SEEK_Ki * I_heading;
-        if (fabs(omega) < SEEK_MIN_OMEGA_RAD_S) omega = copysign(SEEK_MIN_OMEGA_RAD_S, error);
-        if (fabs(omega) > SEEK_MAX_OMEGA_RAD_S) omega = copysign(SEEK_MAX_OMEGA_RAD_S, omega);
-    } else {
-        I_heading = 0.0;
-        I_distance += distance * dt_seconds;
-        v = SEEK_Kp * distance + SEEK_Ki * I_distance;
-        if (v < SEEK_MIN_WHEEL_SPEED_CM_S) v = SEEK_MIN_WHEEL_SPEED_CM_S;
-        if (v > WHEEL_TOP_SPEED_CM_S) v = WHEEL_TOP_SPEED_CM_S;
-        if (reverse) v = -v;
+
+    // Configuration B: translate with a small, bounded heading correction.
+    const double speed = clamp_value(SEEK_Kp * distance,
+        min_speed, SEEK_MAX_SPEED_CM_S);
+    const double v = reverse ? -speed : speed;
+    // Limit angular speed, and keep both wheels moving in the travel direction.
+    const double max_delta = fmax(0.0, fmin(SEEK_STEERING_MAX_OMEGA_RAD_S * half_track,
+        fmin(0.35 * speed, speed - SEEK_MIN_WHEEL_SPEED_CM_S)));
+    // Subtract the deadband so correction starts smoothly at its boundary.
+    const double steering_error = copysign(
+        fmax(0.0, abs_error - SEEK_STEERING_DEADBAND_RAD), error);
+    const double delta = clamp_value(SEEK_HEADING_KP * steering_error * half_track,
+        -max_delta, max_delta);
+    WheelSpeeds result = wheel_speeds(v, delta / half_track);
+    const double peak = fmax(fabs(result.V_l), fabs(result.V_r));
+    if (peak > SEEK_MAX_SPEED_CM_S) {
+        const double scale = SEEK_MAX_SPEED_CM_S / peak;
+        result.V_l *= scale;
+        result.V_r *= scale;
     }
-    return wheel_speeds(v, omega);
+    return result;
 }
 WheelSpeeds push_to_target(GoToCommand target){
     double dx = target.xCm - currentState.location.x_cm;
