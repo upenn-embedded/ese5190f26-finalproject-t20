@@ -5,11 +5,12 @@
 #include <robot/path.h>
 #include <uart/uart.h>
 #include <stdio.h>
+#include <math.h>
 
 _Static_assert(sizeof(float) == 4, "UART heading requires a 32-bit float");
 
-static PathPoint receivedPath[PATH_CAPACITY];
-static const uint8_t routeSync[] = {0xA5, 0x5A, 0xC3, 0x3C};
+static GoToCommand receivedPath[PATH_CAPACITY];
+static const uint8_t routeSync[] = {0xA5, 0x5A, 0xC3, 0x3D};
 
 static void receiveRouteSync(void) {
     uint8_t matched = 0;
@@ -42,26 +43,22 @@ void receivePath(void){
     for (uint16_t i = 0; i < num_coords; i++) {
         float xCm = receiveFloat32();
         float yCm = receiveFloat32();
-        float headingRad = receiveFloat32();
-        uint8_t type = uart_receive();
+        uint8_t eventType = uart_receive();
 
         if (i < PATH_CAPACITY) {
             receivedPath[i].xCm = xCm;
             receivedPath[i].yCm = yCm;
-            receivedPath[i].headingRad = headingRad;
-            receivedPath[i].coordType = (CoordType)type;
+            receivedPath[i].eventType = (EventType)eventType;
         }
     }
 
     // Consume oversized messages without making a partial path available.
-    if (num_coords <= PATH_CAPACITY) {
+    bool valid = num_coords <= PATH_CAPACITY;
+    for (uint16_t i = 0; valid && i < num_coords; i++) {
+        valid = isfinite(receivedPath[i].xCm) && isfinite(receivedPath[i].yCm) &&
+            receivedPath[i].eventType <= EVENT_RELEASE;
+    }
+    if (valid) {
         setPath(receivedPath, num_coords);
-        for (uint16_t i = 0; i < num_coords; i++) {
-            printf("%f %f %f %u\n",
-                (double)receivedPath[i].xCm,
-                (double)receivedPath[i].yCm,
-                (double)receivedPath[i].headingRad,
-                (unsigned)receivedPath[i].coordType);
-        }
     }
 }

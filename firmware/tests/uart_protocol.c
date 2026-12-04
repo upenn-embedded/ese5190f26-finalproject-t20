@@ -1,4 +1,4 @@
-/* ESP -> AVR waypoint packet diagnostic. Output is on Nano USB CDC. */
+/* ESP -> AVR GO_TO packet diagnostic. Output is on Nano USB CDC. */
 #include <avr/io.h>
 #include <stdint.h>
 #include <stdbool.h>
@@ -9,14 +9,14 @@
 
 _Static_assert(sizeof(float) == 4, "Protocol requires IEEE-754 float32");
 
-/* This diagnostic only sends two 13-byte points. Keep the receive path free
+/* This diagnostic only sends two 9-byte commands. Keep the receive path free
  * of console output until the entire packet is in RAM: at 115200 baud, a
  * printf can overrun the AVR USART's small hardware receive buffer. */
 #define DIAGNOSTIC_POINTS 2
-#define POINT_BYTES 13
+#define POINT_BYTES 9
 static uint8_t points[DIAGNOSTIC_POINTS][POINT_BYTES];
 static uint8_t receive_error;
-static const uint8_t route_sync[] = {0xA5, 0x5A, 0xC3, 0x3C};
+static const uint8_t route_sync[] = {0xA5, 0x5A, 0xC3, 0x3D};
 
 static bool get_byte(uint8_t *value) {
     for (uint32_t ticks = 0; ticks < 100000; ++ticks) {
@@ -92,15 +92,13 @@ int main(void) {
         for (uint16_t i = 0; i < count; ++i) {
             uint32_t x = float_bits(&points[i][0]);
             uint32_t y = float_bits(&points[i][4]);
-            uint32_t heading = float_bits(&points[i][8]);
-            uint8_t type = points[i][12];
+            uint8_t eventType = points[i][8];
             /* AVR libc's default printf has no float formatter. Print the
              * exact received IEEE-754 words to verify byte order too. */
-            printf("%u: x=0x%08lX y=0x%08lX heading=0x%08lX type=%u\n",
-                   i + 1, (unsigned long)x, (unsigned long)y,
-                   (unsigned long)heading, type);
-            if (type > 2) printf("Invalid type at point %u\n", i + 1);
+            printf("%u: x=0x%08lX y=0x%08lX eventType=%u\n",
+                   i + 1, (unsigned long)x, (unsigned long)y, eventType);
+            if (eventType > 2) printf("Invalid eventType at command %u\n", i + 1);
         }
-        printf("Packet complete: %u points\n", count);
+        printf("Packet complete: %u commands\n", count);
     }
 }

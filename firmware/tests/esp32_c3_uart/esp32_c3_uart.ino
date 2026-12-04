@@ -17,20 +17,18 @@ static void writeFloat32(float value) {
 }
 
 static void sendDiagnosticPacket() {
-  const uint8_t sync[] = {0xA5, 0x5A, 0xC3, 0x3C};
+  const uint8_t sync[] = {0xA5, 0x5A, 0xC3, 0x3D};
   Serial1.write(sync, sizeof(sync));
   Serial1.write(uint8_t(2)); // uint16 little endian count
   Serial1.write(uint8_t(0));
   writeFloat32(1.0f);
   writeFloat32(2.0f);
-  writeFloat32(0.0f);
-  Serial1.write(uint8_t(0)); // PATH
+  Serial1.write(uint8_t(0)); // EVENT_NONE
   writeFloat32(3.0f);
   writeFloat32(4.0f);
-  writeFloat32(1.5707963f);
-  Serial1.write(uint8_t(2)); // DESTINATION
+  Serial1.write(uint8_t(2)); // EVENT_RELEASE
   Serial1.flush();
-  Serial.println("Sent 2-point diagnostic packet");
+  Serial.println("Sent 2-command diagnostic packet");
 }
 
 void setup() {

@@ -11,7 +11,7 @@
 #include <cfloat>
 #include <cJSON.h>
 
-static_assert(sizeof(float) == 4, "UART heading requires a 32-bit float");
+static_assert(sizeof(float) == 4, "UART coordinates require 32-bit floats");
 
 
 #define UART_BAUD 115200
@@ -22,7 +22,7 @@ const char *password = "penn1740wifi";
 WebServer server(80);
 
 const int led = LED_BUILTIN;
-const int maxWaypoints = 500;
+const int maxCommands = 500;
 
 struct PoseTelemetry {
   float xCm;
@@ -94,7 +94,7 @@ void receivePoseTelemetry() {
       goalX = readFloat(16);
       goalY = readFloat(20);
       goalHeading = readFloat(24);
-      if ((goalIndex != UINT16_MAX && goalIndex >= maxWaypoints) ||
+      if ((goalIndex != UINT16_MAX && goalIndex >= maxCommands) ||
           !std::isfinite(goalX) || !std::isfinite(goalY) || !std::isfinite(goalHeading)) continue;
     }
     latestPose = {x, y, heading, goalX, goalY, goalHeading, sequence, goalIndex,
@@ -149,10 +149,10 @@ h1{margin:0 0 5px;font-size:30px}.muted{color:#aeb0b6}#status{display:inline-blo
 <path d="M 0 25 H 120 M 0 50 H 120 M 0 75 H 120 M 30 0 V 100 M 60 0 V 100 M 90 0 V 100" stroke="#414650" stroke-width=".3"/>
 <polyline id="trail" points=""/><line id="goalLine" visibility="hidden"/><g id="goalMarker" visibility="hidden"><circle r="3"/><path d="M -5 0 H 5 M 0 -5 V 5"/></g><g id="marker"><circle id="robot" r="2.5"/><line id="nose" x1="0" y1="0" x2="5" y2="0"/></g></svg>
 <p class="muted">Origin: top left · X right · Y down · 0° right · positive clockwise. Blue line is this browser session’s trail.</p>
-<h2>Goal errors</h2><label for="goalSelect">Waypoint history </label><select id="goalSelect"><option value="">Waiting for a goal</option></select>
+<h2>Goal errors</h2><label for="goalSelect">Command history </label><select id="goalSelect"><option value="">Waiting for a goal</option></select>
 <p class="legend"><span style="color:#ffce70">● Distance</span><span style="color:#5cadff">● |X error|</span><span style="color:#ba9bff">● |Y error|</span></p>
 <canvas id="positionChart" class="chart" aria-label="Position errors in centimeters over time"></canvas>
-<p class="legend"><span style="color:#f18c91">● Heading error to waypoint target</span></p>
+<p class="legend"><span style="color:#f18c91">● Heading error to travel direction</span></p>
 <canvas id="headingChart" class="chart" aria-label="Absolute heading error in degrees over time"></canvas>
 <p id="detail" class="muted">Open this page while the robot is running the PID route.</p></main><script>
 const trail=[],goals=[];let lastSequence=null,activeGoal=null,selectedGoal=null;
@@ -177,7 +177,7 @@ byId('goalSelect').addEventListener('change',e=>{selectedGoal=Number(e.target.va
 async function refresh(){try{const response=await fetch('/pose',{cache:'no-store'});if(!response.ok)throw Error('No AVR pose received yet');const p=await response.json();
 document.getElementById('x').textContent=p.xCm.toFixed(2)+' cm';document.getElementById('y').textContent=p.yCm.toFixed(2)+' cm';
 document.getElementById('heading').textContent=(p.headingRad*180/Math.PI).toFixed(1)+'°';
-const status=document.getElementById('status');status.textContent=p.stale?'Telemetry stale':p.operation===1?'Seeking waypoint':p.operation===2?'Pushing':'Waiting';
+const status=document.getElementById('status');status.textContent=p.stale?'Telemetry stale':p.operation===1?'Seeking target':p.operation===2?'Pushing':'Waiting';
 status.style.background=p.stale?'#50302e':'#1b493b';status.style.color=p.stale?'#ffb0a8':'#9bedcc';
 document.getElementById('detail').textContent='Packet '+p.sequence+' · received '+(p.ageMs/1000).toFixed(1)+' s ago';
 if(p.goal){const g=p.goal,dx=g.xCm-p.xCm,dy=g.yCm-p.yCm,distance=Math.hypot(dx,dy),heading=Math.abs(angleError(g.headingRad-p.headingRad));
@@ -185,7 +185,7 @@ byId('goal').textContent='#'+(g.index+1);byId('distanceError').textContent=dista
 byId('goalDetail').textContent='Goal #'+(g.index+1)+': ('+g.xCm.toFixed(2)+', '+g.yCm.toFixed(2)+') cm · heading '+(g.headingRad*180/Math.PI).toFixed(1)+'°';
 byId('goalMarker').setAttribute('transform','translate('+g.xCm+' '+g.yCm+')');byId('goalMarker').setAttribute('visibility','visible');
 byId('goalLine').setAttribute('x1',p.xCm);byId('goalLine').setAttribute('y1',p.yCm);byId('goalLine').setAttribute('x2',g.xCm);byId('goalLine').setAttribute('y2',g.yCm);byId('goalLine').setAttribute('visibility','visible');
-if(!activeGoal||activeGoal.index!==g.index||activeGoal.x!==g.xCm||activeGoal.y!==g.yCm||activeGoal.heading!==g.headingRad){
+if(!activeGoal||activeGoal.index!==g.index||activeGoal.x!==g.xCm||activeGoal.y!==g.yCm){
 activeGoal={index:g.index,x:g.xCm,y:g.yCm,heading:g.headingRad,samples:[]};goals.push(activeGoal);selectedGoal=goals.length-1;
 const option=document.createElement('option');option.value=selectedGoal;option.textContent='Goal #'+(g.index+1)+' · ('+g.xCm.toFixed(1)+', '+g.yCm.toFixed(1)+')';byId('goalSelect').add(option);byId('goalSelect').value=selectedGoal}
 if(lastSequence!==p.sequence&&!p.stale){activeGoal.samples.push({time:Date.now(),x:Math.abs(dx),y:Math.abs(dy),distance,heading});drawHistory()}
@@ -203,7 +203,7 @@ void handleDashboard() {
 }
 
 void writePacketHeader(uint16_t count) {
-  const uint8_t sync[] = {0xA5, 0x5A, 0xC3, 0x3C};
+  const uint8_t sync[] = {0xA5, 0x5A, 0xC3, 0x3D};
   Serial1.write(sync, sizeof(sync));
   Serial1.write(static_cast<uint8_t>(count));
   Serial1.write(static_cast<uint8_t>(count >> 8));
@@ -217,58 +217,56 @@ void writeFloat32(float value) {
   }
 }
 
-void handleWaypoints() {
+void handleCommands() {
   const String body = server.arg("plain");
   cJSON *document = cJSON_ParseWithLength(body.c_str(), body.length());
-  const cJSON *points = document ? cJSON_GetObjectItemCaseSensitive(document, "points") : nullptr;
-  if (!cJSON_IsArray(points)) {
+  const cJSON *commands = document ? cJSON_GetObjectItemCaseSensitive(document, "commands") : nullptr;
+  if (!cJSON_IsArray(commands)) {
     cJSON_Delete(document);
-    server.send(400, "text/plain", "Expected a JSON object with a points array.");
+    server.send(400, "text/plain", "Expected a JSON object with a commands array.");
     return;
   }
 
-  const int count = cJSON_GetArraySize(points);
-  if (count < 1 || count > maxWaypoints) {
+  const int count = cJSON_GetArraySize(commands);
+  if (count < 1 || count > maxCommands) {
     cJSON_Delete(document);
-    server.send(400, "text/plain", "Point count must be between 1 and 500.");
+    server.send(400, "text/plain", "Command count must be between 1 and 500.");
     return;
   }
 
-  for (const cJSON *point = points->child; point; point = point->next) {
-    const cJSON *x = cJSON_GetObjectItemCaseSensitive(point, "xCm");
-    const cJSON *y = cJSON_GetObjectItemCaseSensitive(point, "yCm");
-    const cJSON *heading = cJSON_GetObjectItemCaseSensitive(point, "headingRad");
-    const cJSON *type = cJSON_GetObjectItemCaseSensitive(point, "type");
-    if (!cJSON_IsNumber(x) || !cJSON_IsNumber(y) || !cJSON_IsNumber(heading) || !cJSON_IsNumber(type) ||
-        !std::isfinite(x->valuedouble) || !std::isfinite(y->valuedouble) || !std::isfinite(heading->valuedouble) ||
-        std::fabs(x->valuedouble) > FLT_MAX || std::fabs(y->valuedouble) > FLT_MAX || std::fabs(heading->valuedouble) > FLT_MAX ||
-        type->valuedouble < 0 || type->valuedouble > 2 || type->valuedouble != static_cast<int>(type->valuedouble)) {
+  for (const cJSON *command = commands->child; command; command = command->next) {
+    const cJSON *x = cJSON_GetObjectItemCaseSensitive(command, "xCm");
+    const cJSON *y = cJSON_GetObjectItemCaseSensitive(command, "yCm");
+    const cJSON *eventType = cJSON_GetObjectItemCaseSensitive(command, "eventType");
+    if (!cJSON_IsNumber(x) || !cJSON_IsNumber(y) || !cJSON_IsNumber(eventType) ||
+        !std::isfinite(x->valuedouble) || !std::isfinite(y->valuedouble) ||
+        std::fabs(x->valuedouble) > FLT_MAX || std::fabs(y->valuedouble) > FLT_MAX ||
+        eventType->valuedouble < 0 || eventType->valuedouble > 2 ||
+        eventType->valuedouble != static_cast<int>(eventType->valuedouble)) {
       cJSON_Delete(document);
-      server.send(400, "text/plain", "Each point needs finite xCm, yCm, headingRad, and type 0, 1, or 2.");
+      server.send(400, "text/plain", "Each command needs finite xCm and yCm, and eventType 0, 1, or 2.");
       return;
     }
   }
 
   writePacketHeader(static_cast<uint16_t>(count));
-  for (const cJSON *point = points->child; point; point = point->next) {
-    writeFloat32(static_cast<float>(cJSON_GetObjectItemCaseSensitive(point, "xCm")->valuedouble));
-    writeFloat32(static_cast<float>(cJSON_GetObjectItemCaseSensitive(point, "yCm")->valuedouble));
-    writeFloat32(static_cast<float>(cJSON_GetObjectItemCaseSensitive(point, "headingRad")->valuedouble));
-    Serial1.write(static_cast<uint8_t>(cJSON_GetObjectItemCaseSensitive(point, "type")->valueint));
+  for (const cJSON *command = commands->child; command; command = command->next) {
+    writeFloat32(static_cast<float>(cJSON_GetObjectItemCaseSensitive(command, "xCm")->valuedouble));
+    writeFloat32(static_cast<float>(cJSON_GetObjectItemCaseSensitive(command, "yCm")->valuedouble));
+    Serial1.write(static_cast<uint8_t>(cJSON_GetObjectItemCaseSensitive(command, "eventType")->valueint));
   }
   Serial1.flush();
   server.send(200, "application/json", String("{\"forwarded\":") + count + "}");
 
-  const char *typeNames[] = {"PATH", "OBJECT", "DESTINATION"};
-  Serial.printf("Received %d waypoints:\n", count);
+  const char *eventNames[] = {"NONE", "CAPTURE", "RELEASE"};
+  Serial.printf("Received %d GO_TO commands:\n", count);
   int index = 0;
-  for (const cJSON *point = points->child; point; point = point->next, index++) {
-    const double xCm = cJSON_GetObjectItemCaseSensitive(point, "xCm")->valuedouble;
-    const double yCm = cJSON_GetObjectItemCaseSensitive(point, "yCm")->valuedouble;
-    const double headingRad = cJSON_GetObjectItemCaseSensitive(point, "headingRad")->valuedouble;
-    const int type = cJSON_GetObjectItemCaseSensitive(point, "type")->valueint;
-    Serial.printf("%d: x=%.6f cm, y=%.6f cm, heading=%.6f rad, type=%s\n",
-                  index + 1, xCm, yCm, headingRad, typeNames[type]);
+  for (const cJSON *command = commands->child; command; command = command->next, index++) {
+    const double xCm = cJSON_GetObjectItemCaseSensitive(command, "xCm")->valuedouble;
+    const double yCm = cJSON_GetObjectItemCaseSensitive(command, "yCm")->valuedouble;
+    const int eventType = cJSON_GetObjectItemCaseSensitive(command, "eventType")->valueint;
+    Serial.printf("%d: GO_TO x=%.6f cm, y=%.6f cm, event=%s\n",
+                  index + 1, xCm, yCm, eventNames[eventType]);
   }
   cJSON_Delete(document);
 }
@@ -380,11 +378,11 @@ void checkForCaptivePortal() {
   httpsPort.stop();
 }
 
-typedef enum CoordType{
-  PATH = 0,
-  OBJECT = 1,
-  DESTINATION = 2
-} CoordType;
+typedef enum EventType {
+  EVENT_NONE = 0,
+  EVENT_CAPTURE = 1,
+  EVENT_RELEASE = 2
+} EventType;
 
 void setup(void) {
   pinMode(led, OUTPUT);
@@ -414,46 +412,42 @@ void setup(void) {
   server.on("/", handleRoot);
   server.on("/dashboard", HTTP_GET, handleDashboard);
   server.on("/pose", HTTP_GET, handlePose);
-  server.on("/waypoints", HTTP_POST, handleWaypoints);
+  server.on("/commands", HTTP_POST, handleCommands);
 
-  // Two straight segments from the AVR's assumed (35, 35) cm start pose.
+  // Two coordinate targets from the AVR's assumed (30, 32) cm start pose.
   server.on("/pid-test", HTTP_GET, []() {
     writePacketHeader(2);
     writeFloat32(83.0f);
     writeFloat32(35.0f);
-    writeFloat32(0.0f);
-    Serial1.write(static_cast<uint8_t>(PATH));
+    Serial1.write(static_cast<uint8_t>(EVENT_NONE));
     writeFloat32(83.0f);
     writeFloat32(73.0f);
-    writeFloat32(1.5707963f); // 90 degrees clockwise in the board frame.
-    Serial1.write(static_cast<uint8_t>(PATH));
+    Serial1.write(static_cast<uint8_t>(EVENT_NONE));
     Serial1.flush();
 
-    Serial.println("PID test waypoints: (83, 35, 0 rad), (83, 73, 1.5707963 rad)");
-    server.send(200, "application/json", "{\"forwarded\":2,\"headingsRad\":[0,1.5707963]}");
+    Serial.println("GO_TO test targets: (83, 35), (83, 73)");
+    server.send(200, "application/json", "{\"forwarded\":2}");
   });
 
   server.on("/transmit", []() {
-    struct PointToSend {
+    struct CommandToSend {
       float xCm;
       float yCm;
-      float headingRad;
-      CoordType type;
+      EventType eventType;
     };
-    const PointToSend coords[] = {
-      {1.0f, 2.0f, 0.0f, PATH},
-      {3.0f, 4.0f, 1.5707963f, DESTINATION}
+    const CommandToSend commands[] = {
+      {1.0f, 2.0f, EVENT_NONE},
+      {3.0f, 4.0f, EVENT_RELEASE}
     };
 
     auto start = std::chrono::high_resolution_clock::now();
-    uint16_t length = sizeof(coords) / sizeof(coords[0]);
+    uint16_t length = sizeof(commands) / sizeof(commands[0]);
     writePacketHeader(length);
 
-    for (const auto &coord : coords) {
-      writeFloat32(coord.xCm);
-      writeFloat32(coord.yCm);
-      writeFloat32(coord.headingRad);
-      Serial1.write(static_cast<uint8_t>(coord.type));
+    for (const auto &command : commands) {
+      writeFloat32(command.xCm);
+      writeFloat32(command.yCm);
+      Serial1.write(static_cast<uint8_t>(command.eventType));
     }
     Serial1.flush();
 

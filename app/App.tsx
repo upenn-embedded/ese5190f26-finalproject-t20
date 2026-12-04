@@ -15,7 +15,7 @@ import { prepareArrangeImage } from './src/image/prepareArrangeImage';
 import { measureObjects } from './src/objectMeasurements';
 import { INITIAL_ROBOT_POSE, planObjectMove, PlannedRoute, RobotWaypoint } from './src/pathPlanning';
 import { objectsAfterMoves } from './src/planningBoard';
-import { buildRobotUpload, esp32Url } from './src/robotUpload';
+import { buildRobotUpload, commandsForRoute, esp32Url } from './src/robotUpload';
 import { DetectedObject, ObjectPosition, Photo, RectBoundary, Size } from './src/types';
 
 type Step = 'start' | 'boundary' | 'detecting' | 'arrange' | 'planning';
@@ -200,7 +200,7 @@ export default function App() {
     if (sendingRef.current) return;
     let timeout: ReturnType<typeof setTimeout> | undefined;
     try {
-      const points = buildRobotUpload(planningCycles, eligibleObjects.length);
+      const commands = buildRobotUpload(planningCycles, eligibleObjects.length);
       const url = esp32Url(espIpAddress);
       sendingRef.current = true;
       setIsSending(true);
@@ -210,14 +210,14 @@ export default function App() {
       const response = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ points }),
+        body: JSON.stringify({ commands }),
         signal: controller.signal,
       });
       if (!response.ok) {
         const detail = await response.text();
         throw new Error(detail || `ESP32 returned HTTP ${response.status}.`);
       }
-      const message = `ESP32 accepted ${points.length} waypoints`;
+      const message = `ESP32 accepted ${commands.length} move commands`;
       setSendStatus(message);
       Alert.alert('Sent to ESP32', message);
     } catch (error) {
@@ -273,7 +273,7 @@ export default function App() {
         </View></View>}
       </View>
       {step === 'boundary' && <View style={styles.helpBar}><Text style={styles.helpTitle}>Outline the tabletop</Text><Text style={styles.helpCopy}>{markersFound ? 'Three blue markers and one red marker found. Red marks the bottom-right corner.' : 'Place three blue markers and one red marker at the corners. Red marks the bottom-right corner.'} Adjust the handles if needed.</Text></View>}
-      {step === 'planning' && planningStep === 2 && plannedRoute?.status === 'found' && <WaypointList waypoints={plannedRoute.waypoints} captureWaypointIndex={plannedRoute.captureWaypointIndex} />}
+      {step === 'planning' && planningStep === 2 && plannedRoute?.status === 'found' && currentCycle && <WaypointList commands={commandsForRoute(plannedRoute, currentCycle.robotStart)} />}
       {step === 'planning' && <View style={styles.stepper}>
         <Text style={styles.stepTitle}>Object {cycleIndex + 1} of {eligibleObjects.length} · Step {planningStep + 1} of 3 · {planningStep === 0 ? 'Select object' : planningStep === 1 ? 'Configuration grid' : 'Find path'}</Text>
         {planningStep === 1 && <Text style={styles.stepDetail}>Obstacle clearance: {clearanceCm.toFixed(1)} cm</Text>}

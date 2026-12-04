@@ -15,14 +15,14 @@ wire. Do not connect the ESP to the Nano's PB1 USB debug RX pin. The ESP test
 sketch is `esp32_c3_uart/esp32_c3_uart.ino`. Select the matching SparkFun
 ESP32-C3 board and enable **USB CDC On Boot** so `Serial` uses USB; upload it,
 open its USB serial monitor at 115200, and type `t`. The AVR should report
-`Packet count=2`, then float32 words `(3F800000,40000000,00000000,type 0)`
-and `(40400000,40800000,3FC90FDA,type 2)`, then `Packet complete`. The words
-represent `(1,2,0)` and `(3,4,~1.570796)` respectively. This verifies the
-actual little-endian waypoint format,
+`Packet count=2`, then float32 words `(3F800000,40000000,eventType 0)`
+and `(40400000,40800000,eventType 2)`, then `Packet complete`. The words
+represent `GO_TO(1,2)` and `GO_TO(3,4)` respectively. This verifies the
+actual little-endian command format,
 not just a text UART echo. The current one-way protocol has no AVR ACK.
-Each UART packet starts with `A5 5A C3 3C`, followed by the two-byte point count.
+Each UART packet starts with `A5 5A C3 3D`, followed by the two-byte command count.
 Flash the rebuilt `build/uart_protocol.hex` to the AVR before retrying; the
-diagnostic now buffers both points before printing so USB console output cannot
+diagnostic now buffers both commands before printing so USB console output cannot
 overflow the 115200-baud receive stream. If a packet fails partway through,
 reset the AVR before the next attempt; the marker lets it skip startup noise,
 but an incomplete packet still has no timeout.

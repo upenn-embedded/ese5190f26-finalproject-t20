@@ -1,10 +1,10 @@
 #include <robot/path.h>
 #include <stddef.h>
 
-static PathPoint path[PATH_CAPACITY];
+static GoToCommand path[PATH_CAPACITY];
 static uint16_t pathLength = 0;
 
-void setPath(const PathPoint* new_path, uint16_t new_pathLength){
+void setPath(const GoToCommand* new_path, uint16_t new_pathLength){
     if (new_pathLength > PATH_CAPACITY || (new_pathLength > 0 && new_path == NULL)) {
         return;
     }
@@ -20,7 +20,7 @@ uint16_t getPathLength(void){
     return pathLength;
 }
 
-bool getPathPoint(uint16_t index, PathPoint* point){
+bool getPathPoint(uint16_t index, GoToCommand* point){
     if (index >= pathLength || point == NULL) {
         return false;
     }

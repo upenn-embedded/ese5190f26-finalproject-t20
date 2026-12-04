@@ -1,18 +1,22 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { RobotWaypoint } from '../pathPlanning';
+import { EventType, UploadCommand } from '../robotUpload';
 
-type Props = { waypoints: RobotWaypoint[]; captureWaypointIndex: number };
+type Props = { commands: UploadCommand[] };
 
-export function WaypointList({ waypoints, captureWaypointIndex }: Props) {
+export function WaypointList({ commands }: Props) {
+  const captureIndex = commands.findIndex((command) => command.eventType === EventType.Capture);
   return <View style={styles.panel}>
-    <Text style={styles.title}>Robot waypoints ({waypoints.length})</Text>
-    <Text style={styles.note}>cm · radians · 0 = right, positive = clockwise</Text>
+    <Text style={styles.title}>GO_TO commands ({commands.length})</Text>
+    <Text style={styles.note}>Targets in cm · approach direction is chosen by the robot</Text>
     <ScrollView style={styles.list} showsVerticalScrollIndicator>
-      {waypoints.map((waypoint, index) => <View key={index} style={styles.row}>
+      {commands.map((command, index) => {
+        const phase = command.eventType === EventType.Capture ? 'Capture' : command.eventType === EventType.Release ? 'Release' : index > captureIndex ? 'Push' : 'Approach';
+        return <View key={index} style={styles.row}>
         <Text style={styles.index}>{index + 1}</Text>
-        <Text style={styles.phase}>{index === captureWaypointIndex ? 'Capture' : index === waypoints.length - 1 ? 'Release' : index < captureWaypointIndex ? 'Approach' : 'Holding'}</Text>
-        <Text style={styles.coordinates}>({waypoint.xCm.toFixed(3)}, {waypoint.yCm.toFixed(3)}, {waypoint.headingRad.toFixed(4)})</Text>
-      </View>)}
+        <Text style={styles.phase}>{phase}</Text>
+        <Text style={styles.coordinates}>({command.xCm.toFixed(1)}, {command.yCm.toFixed(1)})</Text>
+      </View>;
+      })}
     </ScrollView>
   </View>;
 }

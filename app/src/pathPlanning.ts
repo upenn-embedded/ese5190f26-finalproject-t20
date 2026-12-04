@@ -1,7 +1,7 @@
 import {
   CELL_SIDE, PLANNER_COLLISION_STEP_CM, PLANNER_COLLISION_TURN_STEP_DEG,
-  PLANNER_GOAL_TOLERANCE_CM, PLANNER_MAX_EXPANSIONS, PLANNER_POSITION_STEP_CM,
-  PLANNER_TURN_STEP_DEG, ROBOT_LENGTH, ROBOT_START_TOP_LEFT_X_CM,
+  PLANNER_MAX_EXPANSIONS, PLANNER_POSITION_STEP_CM,
+  ROBOT_LENGTH, ROBOT_START_TOP_LEFT_X_CM,
   ROBOT_START_TOP_LEFT_Y_CM, ROBOT_WIDTH, TABLE_LENGTH, TABLE_WIDTH,
 } from './constants';
 import { buildConfigurationGrid, configurationClearance } from './configurationGrid';
@@ -9,13 +9,14 @@ import { polygonsOverlap } from './geometry';
 import { DetectedObject, ObjectPosition, Point } from './types';
 
 type Pose = { x: number; y: number; heading: number };
-type SearchNode = Pose & { cost: number; parent: number | null };
 type Candidate = { heading: number; staging: Point; localObject: Point[]; localCentroid: Point };
 export type RobotWaypoint = { xCm: number; yCm: number; headingRad: number };
+const MAX_HELD_WAYPOINT_SPACING_CM = 5;
+// Keep in sync with LOCATION_TOLERANCE_CM in firmware/src/constants.h.
+const FIRMWARE_ARRIVAL_TOLERANCE_CM = 0.5;
 export type PlannedRoute = { status: 'found'; approach: Point[]; robot: Point[]; object: Point[]; waypoints: RobotWaypoint[]; captureWaypointIndex: number } |
   { status: 'no-path' | 'search-limit'; approach: Point[]; robot: Point[]; object: Point[] };
 
-const HEADING_COUNT = Math.round(360 / PLANNER_TURN_STEP_DEG);
 const START: Point = {
   x: ROBOT_START_TOP_LEFT_X_CM + ROBOT_LENGTH / 2,
   y: ROBOT_START_TOP_LEFT_Y_CM + ROBOT_WIDTH / 2,
@@ -27,7 +28,7 @@ export function planObjectMove(objects: DetectedObject[], selectedId: string, po
   const selected = objects.find((object) => object.id === selectedId);
   const destination = positions.find((position) => position.id === selectedId);
   const empty: PlannedRoute = { status: 'no-path', approach: [], robot: [], object: [] };
-  if (!selected || !destination || !Number.isInteger(HEADING_COUNT)) return empty;
+  if (!selected || !destination) return empty;
 
   const sourcePolygon = toCm(selected.polygon);
   const sourceCentroid = toCmPoint(selected.centroid);
@@ -44,9 +45,9 @@ export function planObjectMove(objects: DetectedObject[], selectedId: string, po
 
   const goalDirection = { x: goal.x - sourceCentroid.x, y: goal.y - sourceCentroid.y };
   const goalDistance = Math.hypot(goalDirection.x, goalDirection.y);
+  if (goalDistance < 1e-8) return empty;
   const candidates: Candidate[] = [];
-  for (let heading = 0; heading < HEADING_COUNT; heading++) {
-    const angle = headingAngle(heading);
+  for (const angle of [Math.atan2(goalDirection.y, goalDirection.x)]) {
     const direction = { x: Math.cos(angle), y: Math.sin(angle) };
     const rear = Math.min(...sourcePolygon.map((point) => dot(point, direction)));
     const rearOffsets = sourcePolygon.filter((point) => dot(point, direction) <= rear + 1e-6)
@@ -57,19 +58,12 @@ export function planObjectMove(objects: DetectedObject[], selectedId: string, po
       x: sourceCentroid.x + (rear - centerProjection - ROBOT_LENGTH / 2) * direction.x,
       y: sourceCentroid.y + (rear - centerProjection - ROBOT_LENGTH / 2) * direction.y,
     };
-    const stagingPose = { ...staging, heading };
+    const stagingPose = { ...staging, heading: angle };
     if (!robotPolygonFree(stagingPose, allPolygons)) continue;
     const localObject = sourcePolygon.map((point) => rotate({ x: point.x - staging.x, y: point.y - staging.y }, -angle));
     const localCentroid = rotate({ x: sourceCentroid.x - staging.x, y: sourceCentroid.y - staging.y }, -angle);
-    candidates.push({ heading, staging, localObject, localCentroid });
+    candidates.push({ heading: angle, staging, localObject, localCentroid });
   }
-  const candidateScore = (candidate: Candidate) => {
-    const heading = headingAngle(candidate.heading);
-    const alignment = goalDistance > 0 ? (goalDirection.x * Math.cos(heading) + goalDirection.y * Math.sin(heading)) / goalDistance : 1;
-    // Approximate approach length so routes can be tested without planning every heading first.
-    return distance(approachStart[approachStart.length - 1], candidate.staging) + goalDistance * (1 - alignment);
-  };
-  candidates.sort((a, b) => candidateScore(a) - candidateScore(b));
 
   let remaining = PLANNER_MAX_EXPANSIONS;
   for (const candidate of candidates) {
@@ -79,13 +73,14 @@ export function planObjectMove(objects: DetectedObject[], selectedId: string, po
     remaining -= result.expansions;
     if (result.poses) {
       const approachWaypoints = waypointsForApproach(approach, robotStart.headingRad, approachStart.length - 1);
-      const heldWaypoints = result.poses.map((pose) => ({ xCm: pose.x, yCm: pose.y, headingRad: headingAngle(pose.heading) }));
+      const originalHeldWaypoints = result.poses.map((pose) => ({ xCm: pose.x, yCm: pose.y, headingRad: pose.heading }));
+      const held = simplifyHeldWaypoints(originalHeldWaypoints, candidate, otherPolygons, blocked);
       return {
         status: 'found',
         approach,
-        robot: result.poses.map(({ x, y }) => ({ x, y })),
-        object: result.poses.map((pose) => objectCentroid(pose, candidate.localCentroid)),
-        waypoints: [...approachWaypoints, ...heldWaypoints.slice(1)],
+        robot: held.robot,
+        object: held.object,
+        waypoints: [...approachWaypoints, ...held.waypoints.slice(1)],
         captureWaypointIndex: approachWaypoints.length - 1,
       };
     }
@@ -119,7 +114,7 @@ function prepareApproachStart(start: RobotWaypoint, obstacles: Point[][], releas
 }
 
 function planApproach(staging: Point, heading: number, obstacles: Point[][], approachStart: Point[]): Point[] | null {
-  const angle = headingAngle(heading);
+  const angle = heading;
   const direction = { x: Math.cos(angle), y: Math.sin(angle) };
   let preStage: Point | null = null;
   for (let distance = 0; distance <= ROBOT_LENGTH + ROBOT_RADIUS * 2; distance += CELL_SIDE / 2) {
@@ -198,52 +193,25 @@ function thetaStar(start: Point, goal: Point, obstacles: Point[][]): Point[] | n
 }
 
 function searchHeldMove(candidate: Candidate, goal: Point, obstacles: Point[][], blocked: Uint8Array, limit: number): { poses: Pose[] | null; expansions: number } {
-  const start: SearchNode = { ...candidate.staging, heading: candidate.heading, cost: 0, parent: null };
-  const nodes: SearchNode[] = [start];
-  const bestCosts = new Map<string, number>([[poseKey(start), 0]]);
-  const queue = new MinQueue();
-  queue.push(0, distance(objectCentroid(start, candidate.localCentroid), goal));
-  let expansions = 0;
-  while (queue.size && expansions < limit) {
-    const index = queue.pop()!;
-    const current = nodes[index];
-    if (current.cost > (bestCosts.get(poseKey(current)) ?? Infinity)) continue;
-    const heuristic = distance(objectCentroid(current, candidate.localCentroid), goal);
-    if (heuristic <= PLANNER_GOAL_TOLERANCE_CM) {
-      const poses: Pose[] = [];
-      let cursor: number | null = index;
-      while (cursor !== null) {
-        const node: SearchNode = nodes[cursor];
-        poses.push({ x: node.x, y: node.y, heading: node.heading });
-        cursor = node.parent;
-      }
-      return { poses: poses.reverse(), expansions };
+  const start: Pose = { ...candidate.staging, heading: candidate.heading };
+  const source = objectCentroid(start, candidate.localCentroid);
+  const dx = goal.x - source.x, dy = goal.y - source.y;
+  const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / PLANNER_POSITION_STEP_CM));
+  if (steps > limit) return { poses: null, expansions: limit };
+  const poses: Pose[] = [start];
+  for (let index = 1; index <= steps; index++) {
+    const fraction = index / steps;
+    const next = { x: start.x + dx * fraction, y: start.y + dy * fraction, heading: start.heading };
+    if (!heldMotionFree(poses[poses.length - 1], next, candidate.localObject, candidate.localCentroid, obstacles, blocked)) {
+      return { poses: null, expansions: index };
     }
-    expansions++;
-    const angle = headingAngle(current.heading);
-    const direction = { x: Math.cos(angle), y: Math.sin(angle) };
-    const moves: Pose[] = [
-      { x: current.x + direction.x * PLANNER_POSITION_STEP_CM, y: current.y + direction.y * PLANNER_POSITION_STEP_CM, heading: current.heading },
-      { x: current.x, y: current.y, heading: (current.heading + 1) % HEADING_COUNT },
-      { x: current.x, y: current.y, heading: (current.heading + HEADING_COUNT - 1) % HEADING_COUNT },
-    ];
-    for (const next of moves) {
-      if (!heldMotionFree(current, next, candidate.localObject, candidate.localCentroid, obstacles, blocked)) continue;
-      const key = poseKey(next);
-      const turnDistance = distance(candidate.localCentroid, { x: 0, y: 0 }) * Math.PI * PLANNER_TURN_STEP_DEG / 180;
-      const moveCost = current.heading === next.heading ? PLANNER_POSITION_STEP_CM : Math.max(PLANNER_POSITION_STEP_CM, turnDistance);
-      const cost = current.cost + moveCost;
-      if (cost >= (bestCosts.get(key) ?? Infinity)) continue;
-      bestCosts.set(key, cost);
-      nodes.push({ ...next, cost, parent: index });
-      queue.push(nodes.length - 1, cost + distance(objectCentroid(next, candidate.localCentroid), goal));
-    }
+    poses.push(next);
   }
-  return { poses: null, expansions };
+  return { poses, expansions: steps };
 }
 
 function heldMotionFree(from: Pose, to: Pose, localObject: Point[], localCentroid: Point, obstacles: Point[][], blocked: Uint8Array): boolean {
-  const angleChange = shortestAngle(headingAngle(to.heading) - headingAngle(from.heading));
+  const angleChange = shortestAngle(to.heading - from.heading);
   const steps = Math.max(1, Math.ceil(Math.max(
     distance(from, to) / PLANNER_COLLISION_STEP_CM,
     Math.abs(angleChange) * 180 / Math.PI / PLANNER_COLLISION_TURN_STEP_DEG,
@@ -253,7 +221,7 @@ function heldMotionFree(from: Pose, to: Pose, localObject: Point[], localCentroi
     const pose = {
       x: from.x + (to.x - from.x) * fraction,
       y: from.y + (to.y - from.y) * fraction,
-      heading: headingAngle(from.heading) + angleChange * fraction,
+      heading: from.heading + angleChange * fraction,
     };
     const robot = robotPolygon(pose);
     const object = localObject.map((point) => add({ x: pose.x, y: pose.y }, rotate(point, pose.heading)));
@@ -262,6 +230,123 @@ function heldMotionFree(from: Pose, to: Pose, localObject: Point[], localCentroi
   }
   return true;
 }
+
+function simplifyHeldWaypoints(
+  original: RobotWaypoint[], candidate: Candidate, obstacles: Point[][], blocked: Uint8Array,
+): { waypoints: RobotWaypoint[]; robot: Point[]; object: Point[] } {
+  const fallback = {
+    waypoints: original,
+    robot: original.map(({ xCm, yCm }) => ({ x: xCm, y: yCm })),
+    object: original.map(({ xCm, yCm, headingRad }) =>
+      add({ x: xCm, y: yCm }, rotate(candidate.localCentroid, headingRad))),
+  };
+  if (original.length < 3) return fallback;
+
+  // Keep straight push targets at most 5 cm apart for the robot controller.
+  for (const maxSpacing of [MAX_HELD_WAYPOINT_SPACING_CM, 3, 2]) {
+    const retained = [0];
+    while (retained[retained.length - 1] < original.length - 1) {
+      const fromIndex = retained[retained.length - 1];
+      let nextIndex = fromIndex + 1;
+      for (let index = original.length - 1; index > fromIndex + 1; index--) {
+        if (distance(waypointPoint(original[fromIndex]), waypointPoint(original[index])) > maxSpacing) continue;
+        if (!isStraightRun(original, fromIndex, index)) continue;
+        if (traceHeldTransition(original[fromIndex], original[index], candidate, obstacles, blocked)) {
+          nextIndex = index;
+          break;
+        }
+      }
+      retained.push(nextIndex);
+    }
+    if (retained.length === original.length) continue;
+    const selected = retained.map((index) => ({ ...original[index] }));
+    const traced = traceHeldRoute(selected, candidate, obstacles, blocked);
+    if (traced) return { waypoints: traced.waypoints, robot: traced.robot, object: traced.object };
+  }
+  return fallback;
+}
+
+function isStraightRun(waypoints: RobotWaypoint[], fromIndex: number, toIndex: number): boolean {
+  const heading = waypoints[fromIndex].headingRad;
+  const forward = { x: Math.cos(heading), y: Math.sin(heading) };
+  for (let index = fromIndex + 1; index <= toIndex; index++) {
+    if (Math.abs(shortestAngle(waypoints[index].headingRad - heading)) > 1e-8) return false;
+    const dx = waypoints[index].xCm - waypoints[index - 1].xCm;
+    const dy = waypoints[index].yCm - waypoints[index - 1].yCm;
+    if (dx * forward.x + dy * forward.y <= 0) return false;
+    if (Math.abs(dx * forward.y - dy * forward.x) > 1e-6) return false;
+  }
+  return true;
+}
+
+function traceHeldRoute(
+  waypoints: RobotWaypoint[], candidate: Candidate, obstacles: Point[][], blocked: Uint8Array,
+): { waypoints: RobotWaypoint[]; robot: Point[]; object: Point[] } | null {
+  const robot: Point[] = [], object: Point[] = [];
+  if (waypoints.length === 1) {
+    if (!sampleHeldPose(waypoints[0], candidate, obstacles, blocked, robot, object)) return null;
+  }
+  for (let index = 1; index < waypoints.length; index++) {
+    const segment = traceHeldTransition(waypoints[index - 1], waypoints[index], candidate, obstacles, blocked);
+    if (!segment) return null;
+    robot.push(...segment.robot);
+    object.push(...segment.object);
+  }
+  return { waypoints, robot, object };
+}
+
+function traceHeldTransition(
+  from: RobotWaypoint, to: RobotWaypoint, candidate: Candidate, obstacles: Point[][], blocked: Uint8Array,
+): { robot: Point[]; object: Point[] } | null {
+  const robot: Point[] = [], object: Point[] = [];
+  const start = waypointPoint(from), end = waypointPoint(to), length = distance(start, end);
+  const check = (x: number, y: number, headingRad: number, record = true) =>
+    sampleHeldPose({ xCm: x, yCm: y, headingRad }, candidate, obstacles, blocked,
+      record ? robot : null, record ? object : null);
+  const turn = (at: Point, first: number, last: number, record = true) => {
+    const delta = shortestAngle(last - first);
+    const steps = Math.max(1, Math.ceil(Math.abs(delta) * 180 / Math.PI / PLANNER_COLLISION_TURN_STEP_DEG));
+    for (let index = 0; index <= steps; index++) {
+      if (!check(at.x, at.y, first + delta * index / steps, record)) return false;
+    }
+    return true;
+  };
+  if (length < 1e-8) {
+    return turn(start, from.headingRad, to.headingRad) ? { robot, object } : null;
+  }
+  const bearing = Math.atan2(end.y - start.y, end.x - start.x);
+  if (!turn(start, from.headingRad, bearing)) return null;
+  const steps = Math.ceil(length / PLANNER_COLLISION_STEP_CM);
+  for (let index = 1; index <= steps; index++) {
+    const fraction = index / steps;
+    if (!check(start.x + (end.x - start.x) * fraction, start.y + (end.y - start.y) * fraction, bearing)) return null;
+  }
+  // Position tolerance allows the AVR to start its final turn before the
+  // exact waypoint. Check those possible turn centers as well as the endpoint.
+  for (let shortfall = Math.min(FIRMWARE_ARRIVAL_TOLERANCE_CM, length); shortfall > 0; shortfall -= PLANNER_COLLISION_STEP_CM) {
+    const fraction = (length - shortfall) / length;
+    if (!turn({ x: start.x + (end.x - start.x) * fraction, y: start.y + (end.y - start.y) * fraction },
+      bearing, to.headingRad, false)) return null;
+  }
+  return turn(end, bearing, to.headingRad) ? { robot, object } : null;
+}
+
+function sampleHeldPose(
+  pose: RobotWaypoint, candidate: Candidate, obstacles: Point[][], blocked: Uint8Array,
+  robotTrace: Point[] | null, objectTrace: Point[] | null,
+): boolean {
+  const center = { x: pose.xCm, y: pose.yCm };
+  const robot = robotPolygon({ ...center, heading: pose.headingRad });
+  const object = candidate.localObject.map((point) => add(center, rotate(point, pose.headingRad)));
+  const objectCenter = add(center, rotate(candidate.localCentroid, pose.headingRad));
+  if (configurationCellBlocked(objectCenter, blocked) ||
+      !polygonFree(robot, obstacles) || !polygonFree(object, obstacles)) return false;
+  robotTrace?.push(center);
+  objectTrace?.push(objectCenter);
+  return true;
+}
+
+function waypointPoint(point: RobotWaypoint): Point { return { x: point.xCm, y: point.yCm }; }
 
 function robotLineFree(from: Point, to: Point, heading: number, obstacles: Point[][]): boolean {
   const steps = Math.max(1, Math.ceil(distance(from, to) / PLANNER_COLLISION_STEP_CM));
@@ -273,7 +358,7 @@ function robotLineFree(from: Point, to: Point, heading: number, obstacles: Point
 }
 
 function robotPolygonFree(pose: Pose, obstacles: Point[][]): boolean {
-  return polygonFree(robotPolygon({ ...pose, heading: headingAngle(pose.heading) }), obstacles);
+  return polygonFree(robotPolygon(pose), obstacles);
 }
 
 function robotPolygon(pose: Pose): Point[] {
@@ -331,9 +416,6 @@ function configurationCellBlocked(point: Point, cells: Uint8Array): boolean {
   return column < 0 || row < 0 || column >= columns || row >= rows || cells[row * columns + column] === 1;
 }
 
-function poseKey(pose: Pose): string {
-  return `${Math.round(pose.x / PLANNER_POSITION_STEP_CM)},${Math.round(pose.y / PLANNER_POSITION_STEP_CM)},${pose.heading}`;
-}
 function waypointsForApproach(points: Point[], startHeading: number, retreatLastIndex: number): RobotWaypoint[] {
   if (!points.length) return [];
   const normalizedStartHeading = (startHeading + Math.PI * 2) % (Math.PI * 2);
@@ -356,9 +438,8 @@ function waypointsForApproach(points: Point[], startHeading: number, retreatLast
   return waypoints;
 }
 function objectCentroid(pose: Pose, local: Point): Point {
-  return add({ x: pose.x, y: pose.y }, rotate(local, headingAngle(pose.heading)));
+  return add({ x: pose.x, y: pose.y }, rotate(local, pose.heading));
 }
-function headingAngle(index: number): number { return index * PLANNER_TURN_STEP_DEG * Math.PI / 180; }
 function shortestAngle(angle: number): number { return Math.atan2(Math.sin(angle), Math.cos(angle)); }
 function rotate(point: Point, angle: number): Point { return { x: point.x * Math.cos(angle) - point.y * Math.sin(angle), y: point.x * Math.sin(angle) + point.y * Math.cos(angle) }; }
 function add(a: Point, b: Point): Point { return { x: a.x + b.x, y: a.y + b.y }; }

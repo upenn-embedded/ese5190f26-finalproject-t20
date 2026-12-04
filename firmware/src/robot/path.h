@@ -4,23 +4,29 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-typedef enum CoordType{
-  PATH = 0,
-  OBJECT = 1,
-  DESTINATION = 2
-} CoordType;
+typedef enum EventType {
+    EVENT_NONE = 0,
+    EVENT_CAPTURE = 1,
+    EVENT_RELEASE = 2
+} EventType;
 
+typedef struct GoToCommand {
+    float xCm;
+    float yCm;
+    EventType eventType;
+} GoToCommand;
+
+/* The active goal reported in pose telemetry. */
 typedef struct PathPoint{
     float xCm;
     float yCm;
     float headingRad;
-    CoordType coordType;
 } PathPoint;
 
 #define PATH_CAPACITY 500
 
-void setPath(const PathPoint* new_path, uint16_t new_pathLength);
+void setPath(const GoToCommand* new_path, uint16_t new_pathLength);
 uint16_t getPathLength(void);
-bool getPathPoint(uint16_t index, PathPoint* point);
+bool getPathPoint(uint16_t index, GoToCommand* point);
 
 #endif
