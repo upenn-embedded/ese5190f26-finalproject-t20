@@ -1,12 +1,23 @@
-import { Point } from './types';
-
-// Photo <-> board conversions (the homography from the four corner markers) live in board.ts.
+import { Point, RectBoundary } from './types';
 
 export function fitImage(imageWidth: number, imageHeight: number, boxWidth: number, boxHeight: number) {
   const scale = Math.min(boxWidth / imageWidth, boxHeight / imageHeight);
   const width = imageWidth * scale;
   const height = imageHeight * scale;
   return { x: (boxWidth - width) / 2, y: (boxHeight - height) / 2, width, height };
+}
+
+export function boundaryCorners(boundary: RectBoundary, aspect = 1): Point[] {
+  const c = Math.cos(boundary.rotation), s = Math.sin(boundary.rotation), hw = boundary.width / 2, hh = boundary.height * aspect / 2;
+  return [{ x: -hw, y: -hh }, { x: hw, y: -hh }, { x: hw, y: hh }, { x: -hw, y: hh }].map((p) => ({
+    x: boundary.cx + p.x * c - p.y * s, y: (boundary.cy * aspect + p.x * s + p.y * c) / aspect,
+  }));
+}
+
+export function pointInBoundary(point: Point, boundary: RectBoundary, margin = 0, aspect = 1) {
+  const c = Math.cos(-boundary.rotation), s = Math.sin(-boundary.rotation), dx = point.x - boundary.cx, dy = (point.y - boundary.cy) * aspect;
+  const x = dx * c - dy * s, y = dx * s + dy * c;
+  return Math.abs(x) <= boundary.width / 2 - margin && Math.abs(y) <= boundary.height * aspect / 2 - margin;
 }
 
 export function convexHull(points: Point[]): Point[] {
@@ -18,6 +29,21 @@ export function convexHull(points: Point[]): Point[] {
   const upper: Point[] = [];
   for (let i = sorted.length - 1; i >= 0; i--) { const point = sorted[i]; while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], point) <= 0) upper.pop(); upper.push(point); }
   lower.pop(); upper.pop(); return lower.concat(upper);
+}
+
+export function polygonCentroid(points: Point[]): Point {
+  let crossSum = 0, xSum = 0, ySum = 0;
+  for (let index = 0; index < points.length; index++) {
+    const point = points[index], next = points[(index + 1) % points.length];
+    const cross = point.x * next.y - next.x * point.y;
+    crossSum += cross;
+    xSum += (point.x + next.x) * cross;
+    ySum += (point.y + next.y) * cross;
+  }
+  if (Math.abs(crossSum) < Number.EPSILON) {
+    return points.reduce((sum, point) => ({ x: sum.x + point.x / points.length, y: sum.y + point.y / points.length }), { x: 0, y: 0 });
+  }
+  return { x: xSum / (3 * crossSum), y: ySum / (3 * crossSum) };
 }
 
 export function polygonsOverlap(a: Point[], b: Point[], epsilon = 0.0005) {

@@ -1,163 +1,357 @@
-/*
- * main.c - startup and the main loop of the DeskDozer firmware.
- *
- * How the firmware runs:
- *
- *   - TCB0 interrupts every 1 ms. It starts an ADC scan of the cliff
- *     sensors, and on every tenth interrupt it latches the encoder counts
- *     and flags a control tick.
- *   - The main loop is a simple cooperative scheduler. When a control tick
- *     is flagged it runs control_tick(), which toggles the timing pin,
- *     runs the motion task and prints telemetry. Between ticks it handles
- *     one byte of serial input and one step of the IMU driver per pass.
- *   - The interrupt handlers (timer, ADC, encoders, button, UARTs) each do
- *     one small job and return. The cliff brake and the STOP button act
- *     inside their interrupts, so they do not depend on this loop.
- *
- * Nothing in the main loop waits for anything.
- *
- * Where to look next:
- *   commands.c           the serial commands and everything that is printed
- *   control/drive.c      the motion modes and the wheel speed loops
- *   drivers/             one file per peripheral
- *   config.h, pins.h     every tunable number, and the pin map
- */
-#include <avr/interrupt.h>
+/* LED0 stays on until the expected UART path is received, then blinks. */
+#include <processor/processor.h>
 #include <avr/io.h>
+#include <util/delay.h>
+#include <uart/uart.h>
+#include <debug_uart/debug_uart.h>
+#include <stdio.h>
+#include <robot/state.h>
+#include <uart/protocol.h>
+#include <robot/path.h>
+#include <sensors/motor/motor.h>
+#include <avr/interrupt.h>
+#include <util/atomic.h>
+#include <math.h>
+#include <stdbool.h>
+#include <constants.h>
+#include <display/lcd.h>
 
-#include "adc.h"
-#include "bridge_uart.h"
-#include "button.h"
-#include "commands.h"
-#include "config.h"
-#include "drive.h"
-#include "encoder.h"
-#include "imu.h"
-#include "looptime.h"
-#include "motor.h"
-#include "motor_isr.h"
-#include "pins.h"
-#include "tick.h"
-#include "uart.h"
+#define M_PI 3.14159265358979323846
+#define CONTROL_RATE_HZ 100UL
 
-#define HEARTBEAT_TICKS 50u /* LED0 toggles every 0.5 s */
+static volatile uint16_t time_cs;
 
-static looptime_t timing;      /* how regularly the control task starts (SRS-01) */
-static uint32_t last_start_us; /* when the previous control tick started */
-static bool have_last_start;
-static uint8_t heartbeat;
-
-/*
- * An interrupt fired that has no handler. That should never happen. The
- * C library's default is to jump to the reset vector, which on this chip
- * restarts main() with the timers still running and the CPU still marked
- * as inside an interrupt, so no interrupt is ever served again. Brake and
- * do a real reset instead. A reset tri-states every pin, and the pull-down
- * on STBY then keeps the motors off.
- *
- * SIM_BUILD is only for running the firmware in the MPLAB X simulator,
- * whose USART model raises an interrupt that the real chip does not.
- */
-#ifdef SIM_BUILD
-EMPTY_INTERRUPT(BADISR_vect);
-#else
-ISR(BADISR_vect) {
-    motor_lock_isr();
-    _PROTECTED_WRITE(RSTCTRL.SWRR, RSTCTRL_SWRST_bm);
-    for (;;) {
-    }
-}
-#endif
-
-/* Everything that happens once per 10 ms. pending is how many ticks have fired since the last call. */
-static void
-control_tick(uint8_t pending) {
-    TIMING_PORT.OUTTGL = TIMING_bm; /* SRS-01: one edge per task start, for the logic analyzer */
-
-    uint32_t start_us = tick_us();
-    uint32_t start_ms = tick_ms();
-    uint16_t period_us = 0;
-
-    if (have_last_start) {
-        period_us = looptime_period(&timing, start_us - last_start_us);
-    }
-    last_start_us = start_us;
-    have_last_start = true;
-
-    if (pending > 1u) {
-        looptime_overrun(&timing);
-        /* The speed estimate assumes one sample every 10 ms. After a missed tick it is wrong, so stop. */
-        if (drive_status()->mode != DRIVE_IDLE) {
-            motor_lock();
-        }
-    }
-
-    drive_task();
-
-#ifdef CLIFF_BLOCK_TEST
-    /*
-     * SRS-07 test build only: freeze the main loop as soon as the motors are
-     * driven. Interrupts stay on, so a cliff must still brake both motors.
-     */
-    if (drive_status()->duty_l != 0 || drive_status()->duty_r != 0) {
-        for (;;) {
-        }
-    }
-#endif
-
-    if (button_task() == BUTTON_STOPPED) {
-        commands_say("# STOP button");
-    }
-
-    commands_after_tick(start_ms, period_us);
-
-    if (++heartbeat >= HEARTBEAT_TICKS) {
-        heartbeat = 0;
-        LED0_PORT.OUTTGL = LED0_bm;
-    }
-
-    looptime_exec(&timing, tick_us() - start_us);
+ISR(TCB0_INT_vect) {
+    TCB0.INTFLAGS = TCB_CAPT_bm; //clear interrupt flag
+    time_cs++;
 }
 
-int
-main(void) {
-    clock_init(); /* first, because the baud rates and timers depend on the clock */
-
-    LED0_PORT.OUTSET = LED0_bm; /* off (the LED is active low) */
-    LED0_PORT.DIRSET = LED0_bm;
-    TIMING_PORT.OUTCLR = TIMING_bm;
-    TIMING_PORT.DIRSET = TIMING_bm;
-
-    motor_init(); /* driver in standby, inputs in the brake state */
-    encoder_init();
-    button_init();
-    uart_init();
-    bridge_uart_init();
-    adc_init(); /* also locks the motors until the cliff sensors have been checked */
-    imu_init();
-    tick_init();
-    looptime_reset(&timing);
-    commands_init(&timing);
-
-    uint8_t reset_flags = RSTCTRL.RSTFR;
-    RSTCTRL.RSTFR = reset_flags; /* writing ones clears them, so the next boot shows only its own cause */
-
-    sei();
-
-    drive_init();
-    motor_enable(); /* STBY high. The motors stay braked and locked. */
-    commands_banner(reset_flags);
-
-    for (;;) {
-        uint8_t pending = tick_take();
-        if (pending != 0u) {
-            control_tick(pending);
-        }
-        commands_poll();
-        commands_poll_bridge();
-
-        /* The gyro bias may only be calibrated while the robot is standing still. */
-        const drive_status_t *st = drive_status();
-        imu_task(tick_ms(), st->mode == DRIVE_IDLE && st->spd_l_x10 == 0 && st->spd_r_x10 == 0);
+static uint16_t read_time_cs(void) {
+    uint16_t time_cs_snapshot;
+    ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+        time_cs_snapshot = time_cs;
     }
+    return time_cs_snapshot;
+}
+
+void setup(void) {
+    debug_uart_init();
+    initialise_UART();
+    init_motor_encoder();
+    init_motor_driver();
+    set_left_motor_duty(0, 0);
+    set_right_motor_duty(0, 0);
+    TCB0.CTRLB = TCB_CNTMODE_INT_gc; //interrupt mode
+    TCB0.CCMP = (uint16_t)(F_CPU / CONTROL_RATE_HZ - 1UL);
+    TCB0.CNT = 0; //set count to 0
+    TCB0.INTCTRL = TCB_CAPT_bm; //enable compare interrupt
+    TCB0.CTRLA = TCB_ENABLE_bm; //enable timer
+    sei(); // for motor readings
+}
+
+double interrupt_to_distance(int32_t count);
+typedef struct WheelSpeeds {
+    double V_l; // Left wheel target speed in cm/s.
+    double V_r; // Right wheel target speed in cm/s.
+} WheelSpeeds;
+
+void update_state(double D_l, double D_r);
+static WheelSpeeds seek_to_target(GoToCommand target, bool reverse, bool *aligning);
+static WheelSpeeds push_to_target(GoToCommand target, bool *aligning);
+
+static double wrap_angle(double angle) {
+    double wrapped = fmod(angle, 2.0 * M_PI);
+    if (wrapped > M_PI) wrapped -= 2.0 * M_PI;
+    if (wrapped < -M_PI) wrapped += 2.0 * M_PI;
+    return wrapped;
+}
+
+static bool choose_reverse(GoToCommand target) {
+    if (currentState.currentOp == PUSHING || target.eventType == EVENT_CAPTURE) return false;
+    double dx = target.xCm - currentState.location.x_cm;
+    double dy = target.yCm - currentState.location.y_cm;
+    // XC8's hypot() returned zero for nonzero displacements on this AVR.
+    if (sqrt(dx * dx + dy * dy) <= LOCATION_TOLERANCE_CM) return false;
+    double bearing = atan2(dy, dx);
+    return fabs(wrap_angle(bearing + M_PI - currentState.heading_rad)) <
+           fabs(wrap_angle(bearing - currentState.heading_rad));
+}
+
+static PathPoint telemetry_goal(GoToCommand target, bool reverse) {
+    double dx = target.xCm - currentState.location.x_cm;
+    double dy = target.yCm - currentState.location.y_cm;
+    float heading = sqrt(dx * dx + dy * dy) > LOCATION_TOLERANCE_CM ?
+        (float)wrap_angle(atan2(dy, dx) + (reverse ? M_PI : 0.0)) :
+        currentState.heading_rad;
+    return (PathPoint){target.xCm, target.yCm, heading};
+}
+
+static bool run_seek_command(GoToCommand command, uint16_t index, bool reverse,
+                             uint16_t *telemetry_sequence) {
+    PathPoint goal = telemetry_goal(command, reverse);
+    uart_publish_pose(&currentState, (*telemetry_sequence)++, &goal, index);
+    uint16_t previous_time_cs = read_time_cs();
+    const uint16_t started_cs = previous_time_cs;
+    uint16_t stall_start_cs = previous_time_cs;
+    uint16_t last_telemetry_cs = previous_time_cs;
+    uint32_t movement_ticks = 0;
+    bool aligning = true; // Reset explicitly for every waypoint.
+    bool reached = false;
+    while (1) {
+        uint16_t current_time_cs;
+        do {
+            current_time_cs = read_time_cs();
+        } while (current_time_cs == previous_time_cs);
+        previous_time_cs = current_time_cs;
+
+        int32_t left_count, right_count;
+        ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+            left_count = interrupts_since_last_rotation[0];
+            right_count = interrupts_since_last_rotation[1];
+            interrupts_since_last_rotation[0] = 0;
+            interrupts_since_last_rotation[1] = 0;
+        }
+        update_state(interrupt_to_distance(left_count), interrupt_to_distance(right_count));
+        movement_ticks += (uint32_t)fabs((double)left_count) +
+                          (uint32_t)fabs((double)right_count);
+
+        WheelSpeeds speeds = seek_to_target(command, reverse, &aligning);
+        if (speeds.V_l == 0.0 && speeds.V_r == 0.0) {
+            reached = true;
+            break;
+        }
+        if ((uint16_t)(current_time_cs - started_cs) >= SEEK_TIMEOUT_CS) {
+            break;
+        }
+        if ((uint16_t)(current_time_cs - stall_start_cs) >= SEEK_STALL_WINDOW_CS) {
+            if (movement_ticks < SEEK_STALL_MIN_TICKS) break;
+            movement_ticks = 0;
+            stall_start_cs = current_time_cs;
+        }
+
+        set_left_motor_speed(speeds.V_l);
+        set_right_motor_speed(speeds.V_r);
+        if ((uint16_t)(current_time_cs - last_telemetry_cs) >= 20U) {
+            last_telemetry_cs = current_time_cs;
+            goal = telemetry_goal(command, reverse);
+            uart_publish_pose(&currentState, (*telemetry_sequence)++, &goal, index);
+        }
+    }
+    // Stop before reporting success or a fault. Do not continue a failed path.
+    set_left_motor_speed(0.0);
+    set_right_motor_speed(0.0);
+    if (!reached) {
+        printf("SEEK aborted: timeout or insufficient encoder motion\n");
+    }
+    goal = telemetry_goal(command, reverse);
+    uart_publish_pose(&currentState, (*telemetry_sequence)++, &goal, index);
+    return reached;
+}
+
+static void run_push_command(GoToCommand command, uint16_t index,
+                             uint16_t *telemetry_sequence) {
+    PathPoint goal = telemetry_goal(command, false);
+    uart_publish_pose(&currentState, (*telemetry_sequence)++, &goal, index);
+    uint16_t previous_time_cs = read_time_cs();
+    bool aligning = true;
+
+    while (1) {
+        uint16_t current_time_cs;
+        do {
+            current_time_cs = read_time_cs();
+        } while (current_time_cs == previous_time_cs);
+        previous_time_cs = current_time_cs;
+
+        int32_t left_count, right_count;
+        ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+            left_count = interrupts_since_last_rotation[0];
+            right_count = interrupts_since_last_rotation[1];
+            interrupts_since_last_rotation[0] = 0;
+            interrupts_since_last_rotation[1] = 0;
+        }
+        update_state(interrupt_to_distance(left_count), interrupt_to_distance(right_count));
+
+        WheelSpeeds speeds = push_to_target(command, &aligning);
+        set_left_motor_speed(speeds.V_l);
+        set_right_motor_speed(speeds.V_r);
+        if (current_time_cs % 20 == 0) {
+            goal = telemetry_goal(command, false);
+            uart_publish_pose(&currentState, (*telemetry_sequence)++, &goal, index);
+        }
+        if (speeds.V_l == 0.0 && speeds.V_r == 0.0) break;
+    }
+    goal = telemetry_goal(command, false);
+    uart_publish_pose(&currentState, (*telemetry_sequence)++, &goal, index);
+}
+
+int main(void) {
+    _PROTECTED_WRITE(CLKCTRL.MCLKCTRLB, 0);
+    setup();
+    lcd_init();
+    uint16_t telemetry_sequence = 0;
+    uint16_t next_command = 0;
+
+    while (1) {
+        lcd_show_state(currentState.currentOp);
+        if (currentState.currentOp == WAITING) {
+            receivePath();
+            next_command = 0;
+            currentState.currentOp = getPathLength() ? SEEKING : WAITING;
+            uart_publish_pose(&currentState, telemetry_sequence++, NULL, 0);
+        } else if (currentState.currentOp == SEEKING) {
+            GoToCommand command;
+            if (!getPathPoint(next_command, &command)) {
+                currentState.currentOp = WAITING;
+                continue;
+            }
+            bool reverse = choose_reverse(command);
+            if (!run_seek_command(command, next_command, reverse, &telemetry_sequence)) {
+                next_command = getPathLength();
+                currentState.currentOp = WAITING;
+                uart_publish_pose(&currentState, telemetry_sequence++, NULL, 0);
+                continue;
+            }
+            next_command++;
+            if (command.eventType == EVENT_CAPTURE) currentState.currentOp = PUSHING;
+            if (next_command >= getPathLength()) currentState.currentOp = WAITING;
+        } else if (currentState.currentOp == PUSHING) {
+            GoToCommand command;
+            if (!getPathPoint(next_command, &command)) {
+                currentState.currentOp = WAITING;
+                continue;
+            }
+            run_push_command(command, next_command, &telemetry_sequence);
+            next_command++;
+            if (command.eventType == EVENT_RELEASE) currentState.currentOp = SEEKING;
+            if (next_command >= getPathLength()) currentState.currentOp = WAITING;
+        }
+        if (currentState.currentOp == WAITING) {
+            uart_publish_pose(&currentState, telemetry_sequence++, NULL, 0);
+        }
+    }
+}
+
+
+double interrupt_to_distance(int32_t count){
+    double revs = (double)count / (double)INTERRUPTS_PER_WHEEL_ROTATION;
+    double distance_travelled = revs * (2 * M_PI * WHEEL_RADIUS_CM);
+    return distance_travelled;
+}
+
+void update_state(double D_l, double D_r){
+    double D_c = (D_l + D_r) / 2; //distance travelled by center
+    // Positive heading is clockwise in the board's X-right, Y-down frame.
+    double D_heading = (D_l - D_r) / WHEEL_CENTER_SPACING_CM;
+    double midpoint_heading = currentState.heading_rad + D_heading / 2.0;
+
+    //State Update
+    currentState.location.x_cm += (D_c * cos(midpoint_heading));
+    currentState.location.y_cm += (D_c * sin(midpoint_heading));
+    currentState.heading_rad = wrap_angle(currentState.heading_rad + D_heading);
+}
+
+static WheelSpeeds wheel_speeds(double v, double omega) {
+    return (WheelSpeeds){
+        v + omega * WHEEL_CENTER_SPACING_CM / 2.0,
+        v - omega * WHEEL_CENTER_SPACING_CM / 2.0
+    };
+}
+
+static double clamp_value(double value, double lo, double hi) {
+    if (value < lo) return lo;
+    if (value > hi) return hi;
+    return value;
+}
+
+static WheelSpeeds seek_to_target(GoToCommand target, bool reverse, bool *aligning) {
+    const double dx = target.xCm - currentState.location.x_cm;
+    const double dy = target.yCm - currentState.location.y_cm;
+    const double distance = sqrt(dx * dx + dy * dy);
+    // Keep the original tighter tolerance for object capture.
+    const double tolerance = target.eventType == EVENT_CAPTURE ?
+        LOCATION_TOLERANCE_CM : SEEK_NAV_TOLERANCE_CM;
+    if (distance <= tolerance) return wheel_speeds(0.0, 0.0);
+
+    const double heading = atan2(dy, dx) + (reverse ? M_PI : 0.0);
+    const double error = wrap_angle(heading - currentState.heading_rad);
+    const double abs_error = fabs(error);
+    const double half_track = WHEEL_CENTER_SPACING_CM / 2.0;
+    // Reserve steering headroom above the existing wheel-speed floor.
+    const double min_speed = fmin(SEEK_MAX_SPEED_CM_S,
+        SEEK_MIN_WHEEL_SPEED_CM_S + STEERING_MAX_OMEGA_RAD_S * half_track);
+
+    // Hysteresis: do not bounce between rotating and translating at one threshold.
+    if (*aligning) {
+        if (abs_error <= HEADING_TOLERANCE_RADS) *aligning = false;
+    } else if (abs_error >= ALIGN_ENTER_RAD) {
+        *aligning = true;
+    }
+
+    if (*aligning) {
+        const double turn_speed = clamp_value(HEADING_KP * abs_error * half_track,
+            min_speed, SEEK_MAX_SPEED_CM_S);
+        return wheel_speeds(0.0, copysign(turn_speed / half_track, error));
+    }
+
+    // Configuration B: translate with a small, bounded heading correction.
+    const double speed = clamp_value(SEEK_Kp * distance,
+        min_speed, SEEK_MAX_SPEED_CM_S);
+    const double v = reverse ? -speed : speed;
+    // Limit angular speed, and keep both wheels moving in the travel direction.
+    const double max_delta = fmax(0.0, fmin(STEERING_MAX_OMEGA_RAD_S * half_track,
+        fmin(0.35 * speed, speed - SEEK_MIN_WHEEL_SPEED_CM_S)));
+    // Subtract the deadband so correction starts smoothly at its boundary.
+    const double steering_error = copysign(
+        fmax(0.0, abs_error - STEERING_DEADBAND_RAD), error);
+    const double delta = clamp_value(HEADING_KP * steering_error * half_track,
+        -max_delta, max_delta);
+    WheelSpeeds result = wheel_speeds(v, delta / half_track);
+    const double peak = fmax(fabs(result.V_l), fabs(result.V_r));
+    if (peak > SEEK_MAX_SPEED_CM_S) {
+        const double scale = SEEK_MAX_SPEED_CM_S / peak;
+        result.V_l *= scale;
+        result.V_r *= scale;
+    }
+    return result;
+}
+static WheelSpeeds push_to_target(GoToCommand target, bool *aligning) {
+    const double dx = target.xCm - currentState.location.x_cm;
+    const double dy = target.yCm - currentState.location.y_cm;
+    const double distance = sqrt(dx * dx + dy * dy);
+    if (distance <= LOCATION_TOLERANCE_CM) return wheel_speeds(0.0, 0.0);
+
+    const double error = wrap_angle(atan2(dy, dx) - currentState.heading_rad);
+    const double abs_error = fabs(error);
+    const double half_track = WHEEL_CENTER_SPACING_CM / 2.0;
+    const double min_speed = fmin(PUSH_MAX_SPEED_CM_S,
+        SEEK_MIN_WHEEL_SPEED_CM_S + STEERING_MAX_OMEGA_RAD_S * half_track);
+
+    if (*aligning) {
+        if (abs_error <= HEADING_TOLERANCE_RADS) *aligning = false;
+    } else if (abs_error >= ALIGN_ENTER_RAD) {
+        *aligning = true;
+    }
+
+    if (*aligning) {
+        const double omega = copysign(clamp_value(PUSH_Kp * abs_error,
+            PUSH_MIN_OMEGA_RAD_S, PUSH_MAX_OMEGA_RAD_S), error);
+        return wheel_speeds(0.0, omega);
+    }
+
+    const double speed = clamp_value(PUSH_Kp * distance,
+        min_speed, PUSH_MAX_SPEED_CM_S);
+    const double max_delta = fmax(0.0, fmin(STEERING_MAX_OMEGA_RAD_S * half_track,
+        fmin(0.35 * speed, speed - SEEK_MIN_WHEEL_SPEED_CM_S)));
+    const double steering_error = copysign(
+        fmax(0.0, abs_error - STEERING_DEADBAND_RAD), error);
+    const double delta = clamp_value(HEADING_KP * steering_error * half_track,
+        -max_delta, max_delta);
+    WheelSpeeds result = wheel_speeds(speed, delta / half_track);
+    const double peak = fmax(result.V_l, result.V_r);
+    if (peak > PUSH_MAX_SPEED_CM_S) {
+        const double scale = PUSH_MAX_SPEED_CM_S / peak;
+        result.V_l *= scale;
+        result.V_r *= scale;
+    }
+    return result;
 }

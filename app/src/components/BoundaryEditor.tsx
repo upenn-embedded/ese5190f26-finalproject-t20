@@ -1,72 +1,80 @@
 /* eslint-disable react-hooks/refs -- PanResponder callbacks access refs only after touch events, never during render. */
 import { useMemo, useRef } from 'react';
-import { PanResponder, StyleSheet, Text, View } from 'react-native';
+import { PanResponder, StyleSheet, View } from 'react-native';
 import Svg, { Line, Polygon, Rect } from 'react-native-svg';
-import { boardGridLines, CORNER_LABELS } from '../board';
-import { clamp } from '../geometry';
-import { Point, QuadBoundary } from '../types';
+import { boundaryCorners, clamp } from '../geometry';
+import { Point, RectBoundary } from '../types';
 
-type Props = { boundary: QuadBoundary; onChange: (value: QuadBoundary) => void; width: number; height: number; disabled?: boolean; invalid?: boolean };
+type Props = { boundary: RectBoundary; onChange: (value: RectBoundary) => void; width: number; height: number; disabled?: boolean };
 
-// Labels sit this far outside each corner (px), so they never cover the marker under the handle.
-const LABEL_OFFSET = 30;
-
-/** Four independent corner handles that the user drags onto the corner markers of the mat. */
-export function BoundaryEditor({ boundary, onChange, width, height, disabled, invalid }: Props) {
-  const screen = boundary.map((p) => ({ x: p.x * width, y: p.y * height }));
-  const middle = { x: screen.reduce((sum, p) => sum + p.x, 0) / 4, y: screen.reduce((sum, p) => sum + p.y, 0) / 4 };
-  // A coarse board grid drawn through the homography shows at a glance whether the outline follows the mat.
-  const grid = invalid ? [] : boardGridLines(boundary, 4);
+export function BoundaryEditor({ boundary, onChange, width, height, disabled }: Props) {
+  const corners = boundaryCorners(boundary, height / width);
+  const screenCorners = corners.map((p) => ({ x: p.x * width, y: p.y * height }));
+  const topMid = { x: (screenCorners[0].x + screenCorners[1].x) / 2, y: (screenCorners[0].y + screenCorners[1].y) / 2 };
+  const rotateHandle = { x: topMid.x + Math.sin(boundary.rotation) * 38, y: topMid.y - Math.cos(boundary.rotation) * 38 };
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents={disabled ? 'none' : 'auto'}>
       <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width={width} height={height}>
         <Rect width={width} height={height} fill="rgba(0,0,0,0.42)" />
-        <Polygon points={screen.map((p) => `${p.x},${p.y}`).join(' ')} fill="rgba(255,255,255,0.06)" stroke={invalid ? '#FF453A' : '#FFFFFF'} strokeWidth={2} />
-        {grid.map((line, index) => <Line key={index} x1={line.start.x * width} y1={line.start.y * height} x2={line.end.x * width} y2={line.end.y * height} stroke="rgba(255,255,255,0.35)" strokeWidth={1} />)}
+        <Polygon points={screenCorners.map((p) => `${p.x},${p.y}`).join(' ')} fill="rgba(255,255,255,0.06)" stroke="#FFFFFF" strokeWidth={2} />
+        <Line x1={topMid.x} y1={topMid.y} x2={rotateHandle.x} y2={rotateHandle.y} stroke="#FFFFFF" strokeWidth={1.5} />
       </Svg>
-      {screen.map((point, index) => <CornerLabel key={`label-${index}`} index={index} point={point} middle={middle} width={width} height={height} />)}
-      {screen.map((point, index) => <CornerHandle key={index} index={index} point={point} boundary={boundary} onChange={onChange} width={width} height={height} />)}
+      {screenCorners.map((point, index) => <CornerHandle key={index} index={index} point={point} boundary={boundary} onChange={onChange} width={width} height={height} />)}
+      <RotateHandle point={rotateHandle} boundary={boundary} onChange={onChange} width={width} height={height} />
     </View>
   );
 }
 
-function CornerLabel({ index, point, middle, width, height }: { index: number; point: Point; middle: Point; width: number; height: number }) {
-  const dx = point.x - middle.x, dy = point.y - middle.y;
-  const length = Math.hypot(dx, dy) || 1;
-  const x = clamp(point.x + (dx / length) * LABEL_OFFSET, 18, width - 18);
-  const y = clamp(point.y + (dy / length) * LABEL_OFFSET, 11, height - 11);
-  return <View pointerEvents="none" style={[styles.label, index === 0 && styles.homeLabel, { left: x - 18, top: y - 11 }]}><Text style={styles.labelText}>{CORNER_LABELS[index]}</Text></View>;
+function CornerHandle({ index, point, boundary, onChange, width, height }: { index: number; point: Point; boundary: RectBoundary; onChange: (b: RectBoundary) => void; width: number; height: number }) {
+  const start = useRef(boundary);
+  const responder = useMemo(() => PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onPanResponderGrant: () => { start.current = boundary; },
+    onPanResponderMove: (_, gesture) => {
+      const b = start.current;
+      const corners = boundaryCorners(b, height / width);
+      const opposite = corners[(index + 2) % 4];
+      const target = { x: clamp(point.x + gesture.dx, width * 0.02, width * 0.98), y: clamp(point.y + gesture.dy, height * 0.02, height * 0.98) };
+      const oppositePx = { x: opposite.x * width, y: opposite.y * height };
+      const c = Math.cos(-b.rotation), s = Math.sin(-b.rotation), dx = target.x - oppositePx.x, dy = target.y - oppositePx.y;
+      const localX = dx * c - dy * s, localY = dx * s + dy * c;
+      const center = { x: (target.x + oppositePx.x) / 2, y: (target.y + oppositePx.y) / 2 };
+      onChange({ ...b, cx: center.x / width, cy: center.y / height, width: clamp(Math.abs(localX) / width, 0.12, 1.3), height: clamp(Math.abs(localY) / height, 0.12, 1.3) });
+    },
+  }), [boundary, height, index, onChange, point.x, point.y, width]);
+  return <View {...responder.panHandlers} style={[styles.cornerHit, { left: point.x - 22, top: point.y - 22 }]}><View style={[styles.corner, index === 2 && styles.redCorner]} /></View>;
 }
 
-function CornerHandle({ index, point, boundary, onChange, width, height }: { index: number; point: Point; boundary: QuadBoundary; onChange: (value: QuadBoundary) => void; width: number; height: number }) {
-  // The responder is created once. It reads the latest props through this ref, so a drag survives re-renders.
-  const latest = useRef({ boundary, onChange, width, height });
-  latest.current = { boundary, onChange, width, height };
-  const start = useRef(boundary);
+function RotateHandle({ point, boundary, onChange, width, height }: { point: Point; boundary: RectBoundary; onChange: (b: RectBoundary) => void; width: number; height: number }) {
+  const current = useRef({ boundary, point, onChange, width, height });
+  current.current = { boundary, point, onChange, width, height };
+  const start = useRef({ boundary, point, width, height });
   const responder = useMemo(() => PanResponder.create({
     onStartShouldSetPanResponder: () => true,
     onMoveShouldSetPanResponder: () => true,
     onPanResponderTerminationRequest: () => false,
-    onPanResponderGrant: () => { start.current = latest.current.boundary; },
-    onPanResponderMove: (_, gesture) => {
-      const { onChange: change, width: w, height: h } = latest.current;
-      if (w <= 0 || h <= 0) return;
-      // Only this corner moves. A marker can sit right at the edge of the photo, so the whole photo is allowed.
-      const from = start.current[index];
-      const next: QuadBoundary = [...start.current];
-      next[index] = { x: clamp(from.x + gesture.dx / w, 0, 1), y: clamp(from.y + gesture.dy / h, 0, 1) };
-      change(next);
+    onPanResponderGrant: () => {
+      const latest = current.current;
+      start.current = { boundary: latest.boundary, point: latest.point, width: latest.width, height: latest.height };
     },
-  }), [index]);
-  return <View {...responder.panHandlers} style={[styles.cornerHit, { left: point.x - 22, top: point.y - 22 }]}><View style={[styles.corner, index === 0 && styles.homeCorner]} /></View>;
+    onPanResponderMove: (_, gesture) => {
+      const { boundary: b, point: startPoint, width: startWidth, height: startHeight } = start.current;
+      const centerX = b.cx * startWidth;
+      const centerY = b.cy * startHeight;
+      const startAngle = Math.atan2(startPoint.y - centerY, startPoint.x - centerX);
+      const angle = Math.atan2(startPoint.y + gesture.dy - centerY, startPoint.x + gesture.dx - centerX);
+      const angleDelta = Math.atan2(Math.sin(angle - startAngle), Math.cos(angle - startAngle));
+      current.current.onChange({ ...b, rotation: b.rotation + angleDelta });
+    },
+  }), []);
+  return <View {...responder.panHandlers} style={[styles.rotateHit, { left: point.x - 22, top: point.y - 22 }]}><View style={styles.rotate} /></View>;
 }
 
 const styles = StyleSheet.create({
-  cornerHit: { position: 'absolute', zIndex: 2, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  cornerHit: { position: 'absolute', width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   corner: { width: 18, height: 18, borderRadius: 5, backgroundColor: '#FFFFFF', borderWidth: 3, borderColor: '#0A84FF' },
-  homeCorner: { backgroundColor: '#0A84FF', borderColor: '#FFFFFF' },
-  label: { position: 'absolute', zIndex: 1, width: 36, height: 22, borderRadius: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(18,19,22,0.86)' },
-  homeLabel: { backgroundColor: '#0A84FF' },
-  labelText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700', letterSpacing: 0.4 },
+  redCorner: { borderColor: '#FF453A' },
+  rotateHit: { position: 'absolute', zIndex: 2, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  rotate: { width: 22, height: 22, borderRadius: 11, backgroundColor: '#0A84FF', borderWidth: 3, borderColor: '#FFFFFF' },
 });
