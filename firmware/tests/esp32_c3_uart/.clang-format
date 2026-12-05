@@ -1,0 +1,26 @@
+---
+# options: https://clang.llvm.org/docs/ClangFormatStyleOptions.html
+# Arduino IDE 2 uses this file for Auto Format. Needs clang-format 13 or newer.
+BasedOnStyle: LLVM
+IndentWidth: 4
+# Wrap lines longer than 200 characters
+ColumnLimit: 200
+# does (int) x instead of (int)x
+SpaceAfterCStyleCast: true
+# spaces, not tabs!
+UseTab: Never
+# if (x) doStuff()  is not allowed, bad style
+AllowShortIfStatementsOnASingleLine: false
+# Line up trailing comments, 3 spaces before each
+AlignTrailingComments: true
+SpacesBeforeTrailingComments: 3
+# None keeps static on the same line as the function name,
+# so the prototypes Arduino generates keep it too
+AlwaysBreakAfterReturnType: None
+# Never keeps includes in the order they are written
+SortIncludes: Never
+#  #define SHORT_NAME       42
+#  #define LONGER_NAME      0x007f   # does nice spacing for macros
+AlignConsecutiveMacros: Consecutive
+# use \n instead of \r\n
+UseCRLF: false

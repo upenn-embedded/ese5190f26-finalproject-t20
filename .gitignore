@@ -31,3 +31,8 @@ __pycache__/
 robot-simulator
 .vscode
 .DS_Store
+
+# Arduino and make build output
+WebServer/build/
+firmware/tests/build/
+firmware/tests/esp32_c3_uart/build/

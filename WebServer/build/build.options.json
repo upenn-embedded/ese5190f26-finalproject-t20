@@ -1,9 +1,0 @@
-{
-  "additionalFiles": "",
-  "compiler.optimization_flags": "-Os",
-  "customBuildProperties": "",
-  "fqbn": "esp32:esp32:sparkfun_pro_micro_esp32c3:CDCOnBoot=cdc",
-  "hardwareFolders": "/Users/kushal/Library/Arduino15/packages/esp32/hardware/esp32/3.3.13,/Users/kushal/Library/Arduino15/packages/esp32/hardware/esp32/3.3.13",
-  "otherLibrariesFolders": "/Users/kushal/Documents/Arduino/libraries",
-  "sketchLocation": "/Users/kushal/Projects/deskdozer/ese5190f26-finalproject-t20/WebServer"
-}

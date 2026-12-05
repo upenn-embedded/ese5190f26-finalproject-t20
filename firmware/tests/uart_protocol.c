@@ -1,9 +1,10 @@
 /* ESP -> AVR GO_TO packet diagnostic. Output is on Nano USB CDC. */
 #include <avr/io.h>
-#include <stdint.h>
 #include <stdbool.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <util/delay.h>
+
 #include <debug_uart/debug_uart.h>
 #include <uart/uart.h>
 
@@ -13,12 +14,13 @@ _Static_assert(sizeof(float) == 4, "Protocol requires IEEE-754 float32");
  * of console output until the entire packet is in RAM: at 115200 baud, a
  * printf can overrun the AVR USART's small hardware receive buffer. */
 #define DIAGNOSTIC_POINTS 2
-#define POINT_BYTES 9
+#define POINT_BYTES       9
 static uint8_t points[DIAGNOSTIC_POINTS][POINT_BYTES];
 static uint8_t receive_error;
 static const uint8_t route_sync[] = {0xA5, 0x5A, 0xC3, 0x3D};
 
-static bool get_byte(uint8_t *value) {
+static bool
+get_byte(uint8_t *value) {
     for (uint32_t ticks = 0; ticks < 100000; ++ticks) {
         if (USART2.STATUS & USART_RXCIF_bm) {
             uint8_t status = USART2.RXDATAH;
@@ -34,12 +36,13 @@ static bool get_byte(uint8_t *value) {
     return false;
 }
 
-static uint32_t float_bits(const uint8_t *bytes) {
-    return (uint32_t)bytes[0] | ((uint32_t)bytes[1] << 8) |
-           ((uint32_t)bytes[2] << 16) | ((uint32_t)bytes[3] << 24);
+static uint32_t
+float_bits(const uint8_t *bytes) {
+    return (uint32_t) bytes[0] | ((uint32_t) bytes[1] << 8) | ((uint32_t) bytes[2] << 16) | ((uint32_t) bytes[3] << 24);
 }
 
-static void wait_for_route_sync(void) {
+static void
+wait_for_route_sync(void) {
     uint8_t matched = 0;
     while (matched < sizeof(route_sync)) {
         uint8_t byte;
@@ -55,7 +58,8 @@ static void wait_for_route_sync(void) {
     }
 }
 
-int main(void) {
+int
+main(void) {
     _PROTECTED_WRITE(CLKCTRL.MCLKCTRLB, 0); /* 4 MHz */
     debug_uart_init();
     initialise_UART();
@@ -64,12 +68,13 @@ int main(void) {
         receive_error = 0;
         wait_for_route_sync();
         uint8_t lo, hi;
-        if (!get_byte(&lo)) continue;
+        if (!get_byte(&lo))
+            continue;
         if (!get_byte(&hi)) {
             printf("Timeout/error after length byte (status 0x%02X)\n", receive_error);
             continue;
         }
-        uint16_t count = (uint16_t)lo | ((uint16_t)hi << 8);
+        uint16_t count = (uint16_t) lo | ((uint16_t) hi << 8);
         if (count != DIAGNOSTIC_POINTS) {
             printf("Unexpected packet count=%u; reset AVR before retry\n", count);
             continue;
@@ -78,15 +83,16 @@ int main(void) {
         for (uint16_t i = 0; i < count; ++i) {
             for (uint8_t j = 0; j < POINT_BYTES; ++j) {
                 if (!get_byte(&points[i][j])) {
-                    printf("Timeout/error at point %u byte %u (status 0x%02X); discard packet\n",
-                           i + 1, j + 1, receive_error);
+                    printf("Timeout/error at point %u byte %u (status 0x%02X); discard packet\n", i + 1, j + 1, receive_error);
                     complete = false;
                     break;
                 }
             }
-            if (!complete) break;
+            if (!complete)
+                break;
         }
-        if (!complete) continue;
+        if (!complete)
+            continue;
 
         printf("Packet count=%u\n", count);
         for (uint16_t i = 0; i < count; ++i) {
@@ -95,9 +101,9 @@ int main(void) {
             uint8_t eventType = points[i][8];
             /* AVR libc's default printf has no float formatter. Print the
              * exact received IEEE-754 words to verify byte order too. */
-            printf("%u: x=0x%08lX y=0x%08lX eventType=%u\n",
-                   i + 1, (unsigned long)x, (unsigned long)y, eventType);
-            if (eventType > 2) printf("Invalid eventType at command %u\n", i + 1);
+            printf("%u: x=0x%08lX y=0x%08lX eventType=%u\n", i + 1, (unsigned long) x, (unsigned long) y, eventType);
+            if (eventType > 2)
+                printf("Invalid eventType at command %u\n", i + 1);
         }
         printf("Packet complete: %u commands\n", count);
     }

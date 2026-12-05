@@ -1,28 +1,32 @@
 /* Short, command-triggered motor run with encoder counts on Nano USB CDC. */
-#include <avr/io.h>
 #include <avr/interrupt.h>
-#include <util/atomic.h>
-#include <util/delay.h>
+#include <avr/io.h>
 #include <stdint.h>
 #include <stdio.h>
-#include <debug_uart/debug_uart.h>
-#include <sensors/motor/motor.h>
+#include <util/atomic.h>
+#include <util/delay.h>
 
-static void stop_motors(void) {
+#include <debug_uart/debug_uart.h>
+#include <motor/motor.h>
+
+static void
+stop_motors(void) {
     set_left_motor_duty(0, 0);
     set_right_motor_duty(0, 0);
 }
 
-static void print_counts(void) {
+static void
+print_counts(void) {
     int32_t left, right;
     ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
         left = interrupts_since_last_rotation[0];
         right = interrupts_since_last_rotation[1];
     }
-    printf("left=%ld right=%ld\n", (long)left, (long)right);
+    printf("left=%ld right=%ld\n", (long) left, (long) right);
 }
 
-int main(void) {
+int
+main(void) {
     _PROTECTED_WRITE(CLKCTRL.MCLKCTRLB, 0);
     debug_uart_init();
     init_motor_encoder();
@@ -31,9 +35,14 @@ int main(void) {
     sei();
     printf("Encoder test: z=zero, p=print counts, l/r/b=forward, L/R=reverse, s=stop. Motor runs are 1 s at 50%% PWM.\n");
     for (;;) {
-        if (!(USART3.STATUS & USART_RXCIF_bm)) continue;
-        char cmd = (char)USART3.RXDATAL;
-        if (cmd == 's') { stop_motors(); printf("Stopped\n"); continue; }
+        if (!(USART3.STATUS & USART_RXCIF_bm))
+            continue;
+        char cmd = (char) USART3.RXDATAL;
+        if (cmd == 's') {
+            stop_motors();
+            printf("Stopped\n");
+            continue;
+        }
         if (cmd == 'z') {
             ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
                 interrupts_since_last_rotation[0] = 0;
@@ -42,8 +51,12 @@ int main(void) {
             printf("Counts zeroed\n");
             continue;
         }
-        if (cmd == 'p') { print_counts(); continue; }
-        if (cmd != 'l' && cmd != 'r' && cmd != 'b' && cmd != 'L' && cmd != 'R') continue;
+        if (cmd == 'p') {
+            print_counts();
+            continue;
+        }
+        if (cmd != 'l' && cmd != 'r' && cmd != 'b' && cmd != 'L' && cmd != 'R')
+            continue;
         ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
             interrupts_since_last_rotation[0] = 0;
             interrupts_since_last_rotation[1] = 0;

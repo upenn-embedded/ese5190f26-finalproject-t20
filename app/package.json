@@ -22,6 +22,7 @@
     "@types/react": "~19.3.0",
     "eslint": "^9.0.0",
     "eslint-config-expo": "~58.0.4",
+    "prettier": "3.10.2",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -29,7 +30,9 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "format": "prettier --write App.tsx index.ts eslint.config.js \"src/**/*.{ts,tsx}\"",
+    "format:check": "prettier --check App.tsx index.ts eslint.config.js \"src/**/*.{ts,tsx}\""
   },
   "private": true
 }
