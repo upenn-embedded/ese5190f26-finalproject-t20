@@ -1,0 +1,12 @@
+---
+# Firmware overrides on top of the repo root .clang-format.
+# Checked with clang-format 14, the copy bundled with the Arduino IDE. Newer versions add a space after
+# compound literal casts such as (WheelSpeeds){...}, so use version 14 to avoid unrelated diffs.
+# src/display/powerpuff_sprites.h is generated sprite data and has clang-format off guards.
+BasedOnStyle: InheritParentConfig
+# Format ATOMIC_BLOCK like a loop so its body keeps its own lines
+ForEachMacros: [foreach, Q_FOREACH, BOOST_FOREACH, ATOMIC_BLOCK]
+SpaceBeforeParens: Custom
+SpaceBeforeParensOptions:
+  AfterControlStatements: true
+  AfterForeachMacros: false

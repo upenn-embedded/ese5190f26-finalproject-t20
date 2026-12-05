@@ -7,7 +7,8 @@ export const ROBOT_LENGTH = 20;
 export const ROBOT_WIDTH = 24;
 
 // The robot can turn in place at this start without crossing the table edge.
-// Its center starts at (30, 32), matching ROBOT_CENTROID_START in firmware/src/constants.h.
+// Its center starts at (30, 32), matching ROBOT_CENTROID_START_X and ROBOT_CENTROID_START_Y in
+// firmware/src/constants.h.
 export const ROBOT_START_TOP_LEFT_X_CM = 20;
 export const ROBOT_START_TOP_LEFT_Y_CM = 20;
 

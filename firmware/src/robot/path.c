@@ -1,10 +1,13 @@
-#include <robot/path.h>
+/* Storage for the active route of waypoints. */
 #include <stddef.h>
+
+#include <robot/path.h>
 
 static GoToCommand path[PATH_CAPACITY];
 static uint16_t pathLength = 0;
 
-void setPath(const GoToCommand* new_path, uint16_t new_pathLength){
+void
+setPath(const GoToCommand *new_path, uint16_t new_pathLength) {
     if (new_pathLength > PATH_CAPACITY || (new_pathLength > 0 && new_path == NULL)) {
         return;
     }
@@ -16,11 +19,13 @@ void setPath(const GoToCommand* new_path, uint16_t new_pathLength){
     pathLength = new_pathLength;
 }
 
-uint16_t getPathLength(void){
+uint16_t
+getPathLength(void) {
     return pathLength;
 }
 
-bool getPathPoint(uint16_t index, GoToCommand* point){
+bool
+getPathPoint(uint16_t index, GoToCommand *point) {
     if (index >= pathLength || point == NULL) {
         return false;
     }

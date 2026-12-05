@@ -16,16 +16,16 @@ build/uart_protocol.elf: uart_protocol.c $(COMMON) ../src/uart/uart.c | build
 build/imu.elf: imu.c $(COMMON) | build
 	$(XC8) $(CFLAGS) -o $@ $^
 
-build/motor_encoder.elf: motor_encoder.c $(COMMON) ../src/sensors/motor/motor.c | build
+build/motor_encoder.elf: motor_encoder.c $(COMMON) ../src/motor/motor.c | build
 	$(XC8) $(CFLAGS) -o $@ $^ -lm
 
-build/motor_top_speed.elf: motor_top_speed.c $(COMMON) ../src/sensors/motor/motor.c | build
+build/motor_top_speed.elf: motor_top_speed.c $(COMMON) ../src/motor/motor.c | build
 	$(XC8) $(CFLAGS) -o $@ $^ -lm
 
-build/motor_turn_floor.elf: motor_turn_floor.c $(COMMON) ../src/sensors/motor/motor.c | build
+build/motor_turn_floor.elf: motor_turn_floor.c $(COMMON) ../src/motor/motor.c | build
 	$(XC8) $(CFLAGS) -o $@ $^ -lm
 
-build/motor_forward_floor.elf: motor_forward_floor.c $(COMMON) ../src/sensors/motor/motor.c | build
+build/motor_forward_floor.elf: motor_forward_floor.c $(COMMON) ../src/motor/motor.c | build
 	$(XC8) $(CFLAGS) -o $@ $^ -lm
 
 build/%.hex: build/%.elf

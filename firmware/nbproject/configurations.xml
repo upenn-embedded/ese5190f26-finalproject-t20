@@ -10,7 +10,7 @@
       <itemPath>src/processor/processor.h</itemPath>
       <itemPath>src/robot/path.h</itemPath>
       <itemPath>src/robot/state.h</itemPath>
-      <itemPath>src/sensors/motor/motor.h</itemPath>
+      <itemPath>src/motor/motor.h</itemPath>
       <itemPath>src/uart/protocol.h</itemPath>
       <itemPath>src/uart/uart.h</itemPath>
     </logicalFolder>
@@ -27,7 +27,7 @@
       <itemPath>src/main.c</itemPath>
       <itemPath>src/robot/path.c</itemPath>
       <itemPath>src/robot/state.c</itemPath>
-      <itemPath>src/sensors/motor/motor.c</itemPath>
+      <itemPath>src/motor/motor.c</itemPath>
       <itemPath>src/uart/protocol.c</itemPath>
       <itemPath>src/uart/uart.c</itemPath>
     </logicalFolder>

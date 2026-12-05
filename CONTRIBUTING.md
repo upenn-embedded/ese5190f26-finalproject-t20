@@ -102,9 +102,9 @@ Build and test again before you push. If the conflict is in code a teammate wrot
 
 - **It builds.** The firmware compiles for the AVR128DB48 with no errors and no new warnings.
 - **It was tested.** Run it on the hardware it touches. If you could not, say so in the pull request.
-- **It is formatted.** Run the repository's `.clang-format` on every C file you changed, either with `clang-format -i path/to/file.c` or with **Format Document** in VS Code.
+- **It is formatted.** Run the repository's `.clang-format` on every C file you changed, either with `clang-format -i path/to/file.c` or with **Format Document** in VS Code. The Arduino sketches have their own `.clang-format` next to the `.ino` file, which keeps Arduino prototype generation working. App code is formatted with `npm run format` in `app/`.
 - **It is bare-metal C.** Drivers are written at the register level, with no external libraries. Lab-provided code may be reused. Name the source in the pull request when you do.
-- **No build output.** Do not commit `.hex`, `.elf`, `.o` or `Debug/` and `Release/` folders. The `.gitignore` already covers them, so do not force-add them.
+- **No build output.** Do not commit `.hex`, `.elf`, `.o` files or `build/`, `Debug/` and `Release/` folders. The `.gitignore` already covers them, so do not force-add them.
 - **No secrets.** Do not commit Wi-Fi names and passwords or any other credentials. Keep them in a local file that is not tracked.
 - **It stays on topic.** One pull request does one thing. Do not mix a new driver with unrelated reformatting.
 
