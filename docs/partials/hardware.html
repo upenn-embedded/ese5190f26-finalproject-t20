@@ -1,0 +1,206 @@
+<div class="container accent-pink">
+  <header class="section-head hw-head">
+    <p class="eyebrow" data-reveal="fade"><span class="eyebrow__index">03</span> Hardware</p>
+    <h2 id="hardware-title" class="section-title reveal-lines"><span class="line"><span>Small robot.</span></span><span class="line"><span class="text-gradient">Real hardware.</span></span></h2>
+    <p class="lead" data-reveal>The parts of the final build, rendered to match photos of the robot. <span data-hw-lead></span></p>
+  </header>
+</div>
+
+<div class="hw-pin" data-hw-pin>
+  <div class="hw-sticky" data-hw-sticky>
+    <div class="hw-backdrop" aria-hidden="true"></div>
+    <div class="scene hw-scene" data-hw-scene>
+      <img class="scene__poster" src="assets/hardware/hardware-poster.webp" alt="Render of the DeskDozer robot taken apart into layers: the white printed shell lifted off the top, then the display, the 9 V battery, the AA pack and the small boards, then the white base plate carrying the breadboard and the supply board, with the blade in front and the wheels and gear motors at the bottom." width="1600" height="1000" loading="lazy" decoding="async" />
+      <div class="hw-overlay" data-hw-overlay aria-hidden="true">
+        <svg class="hw-lines" data-hw-lines></svg>
+      </div>
+      <span class="scene__tag tag tag--render"><span class="hw-tag-live">Real time render</span><span class="hw-tag-still">Render</span></span>
+      <div class="scene__ui hw-ui">
+        <div class="segmented hw-toggle" role="group" aria-label="Robot view">
+          <button type="button" aria-pressed="true" data-hw-view="closed">Closed</button>
+          <button type="button" aria-pressed="false" data-hw-view="open">Open</button>
+          <button type="button" aria-pressed="false" data-hw-view="exploded">Exploded</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="hw-hud" data-hw-hud>
+      <div class="hw-readout glass glass--strong" data-hw-readout>
+        <p class="hw-readout__count"><span class="hw-readout__index" data-hw-index>12</span><span class="hw-readout__total">parts</span></p>
+        <p class="hw-readout__name" data-hw-name>DeskDozer, finished</p>
+        <p class="hw-readout__part" data-hw-part>Printed shell over the open build</p>
+        <p class="hw-readout__role" data-hw-role>The parts of the final build, rendered to match photos of the robot. Keep scrolling and the shell comes off.</p>
+        <p class="hw-readout__meta" data-hw-meta hidden></p>
+      </div>
+      <ol class="hw-steps" data-hw-steps aria-label="Parts in the exploded view"></ol>
+    </div>
+
+    <div class="hw-progress" aria-hidden="true"><span data-hw-progress></span></div>
+    <p class="hw-hint" aria-hidden="true">Scroll</p>
+  </div>
+</div>
+
+<div class="container accent-pink">
+  <p class="caption hw-caption">Render modeled on photos of the final robot, not a photo itself. Sizes come from the firmware and the app: 6.5 cm wheels set 20 cm apart, inside a 24 × 20 cm footprint, width by length.</p>
+
+  <div class="hw-list-wrap" data-hw-list>
+    <h3 class="h4 hw-list__title">The parts, one by one</h3>
+    <ol class="hw-list" role="list">
+      <li class="hw-item" data-hw-step="shell" data-hw-state="closed" data-hw-anchor="shell" data-hw-at="8.4 9.6 -8.2" data-hw-highlight="shell" data-hw-short="Shell" data-hw-accent="pink">
+        <h4 class="hw-item__name" data-f="name">Printed shell</h4>
+        <p class="hw-item__part" data-f="part">3D printed, DESKDOZER raised on top</p>
+        <p class="hw-item__role" data-f="role">Closes over the boards, the batteries and the wiring. A raised window frames the screen, turned 180 degrees from the lettering. A round cap and a small grille sit on top, but the firmware reads no button and drives no buzzer.</p>
+        <p class="hw-item__meta" data-f="meta">Shape from photos of the robot</p>
+      </li>
+      <li class="hw-item" data-hw-step="lcd" data-hw-anchor="lcd" data-hw-highlight="lcd" data-hw-short="ST7735R" data-hw-accent="blue">
+        <h4 class="hw-item__name" data-f="name">1.8 inch ST7735R display</h4>
+        <p class="hw-item__part" data-f="part">Adafruit 358, 128 by 160 pixels</p>
+        <p class="hw-item__role" data-f="role">One full screen Powerpuff picture per robot state, sent over SPI at a 2&nbsp;MHz clock. In the open build photos it sits on the 9&nbsp;V battery. In the shell photo it shows through the window.</p>
+        <p class="hw-item__meta" data-f="meta">RGB565, 16 bits per pixel</p>
+      </li>
+      <li class="hw-item" data-hw-step="avr" data-hw-anchor="avr" data-hw-highlight="avr" data-hw-short="AVR128DB48" data-hw-accent="green">
+        <h4 class="hw-item__name" data-f="name">AVR128DB48 Curiosity Nano</h4>
+        <p class="hw-item__part" data-f="part">AVR128DB48, Microchip Curiosity Nano</p>
+        <p class="hw-item__role" data-f="role">The robot brain. Bare metal C runs odometry, the seek and push controller, motor PWM, both encoders, the screen and both serial links.</p>
+        <p class="hw-item__meta" data-f="meta">4&nbsp;MHz clock, 100&nbsp;Hz control loop</p>
+      </li>
+      <li class="hw-item" data-hw-step="wifi" data-hw-anchor="esp32" data-hw-highlight="esp32" data-hw-short="ESP32-C3" data-hw-accent="pink">
+        <h4 class="hw-item__name" data-f="name">ESP32&#8209;C3 Wi&#8209;Fi bridge</h4>
+        <p class="hw-item__part" data-f="part">SparkFun Pro Micro ESP32-C3</p>
+        <p class="hw-item__role" data-f="role">Takes routes over HTTP, checks the JSON and forwards a binary packet to the AVR. Hosts the live dashboard. It does no planning or control.</p>
+        <p class="hw-item__meta" data-f="meta">UART at 115200 baud, 8N1</p>
+      </li>
+      <li class="hw-item" data-hw-step="driver" data-hw-anchor="driver" data-hw-highlight="driver" data-hw-short="TB6612FNG" data-hw-accent="blue">
+        <h4 class="hw-item__name" data-f="name">TB6612FNG motor driver</h4>
+        <p class="hw-item__part" data-f="part">Adafruit 2448, dual H bridge</p>
+        <p class="hw-item__role" data-f="role">Two PWM inputs and four direction lines drive both gear motors.</p>
+        <p class="hw-item__meta" data-f="meta">PWM on PB2 and PB3, direction on PC0 to PC3</p>
+      </li>
+      <li class="hw-item" data-hw-step="supply" data-hw-anchor="supply" data-hw-highlight="supply" data-hw-focus="supply perfboard" data-hw-short="Supply board" data-hw-accent="green">
+        <h4 class="hw-item__name" data-f="name">Supply board and perfboard</h4>
+        <p class="hw-item__part" data-f="part">MB102 style board with a barrel jack</p>
+        <p class="hw-item__role" data-f="role">The 9&nbsp;V battery plugs into its barrel jack, and the wiring plan has it make 5&nbsp;V and 3.3&nbsp;V for the logic. The green perfboard on the other side carries headers and a few small parts. The repo does not document it.</p>
+        <p class="hw-item__meta" data-f="meta">From the wiring plan and photos of the build</p>
+      </li>
+      <li class="hw-item" data-hw-step="power" data-hw-anchor="batteries" data-hw-highlight="batteries" data-hw-short="Batteries" data-hw-accent="pink">
+        <h4 class="hw-item__name" data-f="name">Battery power</h4>
+        <p class="hw-item__part" data-f="part">4 AA for the motors, a 9 V battery for logic</p>
+        <p class="hw-item__role" data-f="role">Separate motor and logic supplies with a shared ground at the driver. The 9&nbsp;V battery feeds the supply board for 5&nbsp;V and 3.3&nbsp;V.</p>
+        <p class="hw-item__meta" data-f="meta">From the wiring plan and photos of the build</p>
+      </li>
+      <li class="hw-item" data-hw-step="chassis" data-hw-anchor="chassis" data-hw-at="-1.5 5.05 1.5" data-hw-highlight="chassis" data-hw-short="Base plate" data-hw-accent="blue">
+        <h4 class="hw-item__name" data-f="name">Base plate</h4>
+        <p class="hw-item__part" data-f="part">White plate with rounded corners</p>
+        <p class="hw-item__role" data-f="role">Everything mounts on it: the breadboard across the front, the batteries at the back, the supply board and the perfboard in between. The wheels sit just outside its edges.</p>
+        <p class="hw-item__meta" data-f="meta">About 16.5 by 16 cm, measured from the photos</p>
+      </li>
+      <li class="hw-item" data-hw-step="blade" data-hw-anchor="blade" data-hw-highlight="blade" data-hw-short="Push blade" data-hw-accent="green">
+        <h4 class="hw-item__name" data-f="name">Push blade</h4>
+        <p class="hw-item__part" data-f="part">White blade, flat face with angled wings</p>
+        <p class="hw-item__role" data-f="role">The planner pushes from the robot's front face, 10&nbsp;cm ahead of the axle. In the photos a flat white blade sits there, its two wings angled forward.</p>
+        <p class="hw-item__meta" data-f="meta">Shape from photos of the robot</p>
+      </li>
+      <li class="hw-item" data-hw-step="sensor" data-hw-anchor="sensor" data-hw-highlight="sensor" data-hw-short="Ultrasonic" data-hw-accent="pink">
+        <h4 class="hw-item__name" data-f="name">Ultrasonic module</h4>
+        <p class="hw-item__part" data-f="part">Two can module, part number not documented</p>
+        <p class="hw-item__role" data-f="role">Mounted in the blade face, but the final firmware does not read it. Odometry comes from the wheel encoders alone, and nothing on the robot measures distance ahead.</p>
+        <p class="hw-item__meta" data-f="meta"><span class="tag tag--future">Not read by the firmware</span></p>
+      </li>
+      <li class="hw-item" data-hw-step="motors" data-hw-anchor="motorR" data-hw-highlight="motors" data-hw-focus="motorL motorR encoderL encoderR" data-hw-short="Motors" data-hw-accent="blue">
+        <h4 class="hw-item__name" data-f="name">Gear motors and Hall encoders</h4>
+        <p class="hw-item__part" data-f="part">JGA25 with Hall encoders</p>
+        <p class="hw-item__role" data-f="role">Differential drive, one motor per wheel, speed set open loop: PWM duty is the speed over 20&nbsp;cm/s, times 255. Encoder channel A interrupts on every edge and channel B gives the direction. The encoders are the only source of odometry.</p>
+        <p class="hw-item__meta" data-f="meta">1220 counts per wheel turn, measured on the robot</p>
+      </li>
+      <li class="hw-item" data-hw-step="wheels" data-hw-anchor="wheelR" data-hw-highlight="wheels" data-hw-short="Wheels" data-hw-accent="green">
+        <h4 class="hw-item__name" data-f="name">Drive wheels</h4>
+        <p class="hw-item__part" data-f="part">6.5 cm diameter, 20 cm apart</p>
+        <p class="hw-item__role" data-f="role">Black tread on blue hubs. Traction, plus the two numbers the odometry math is built on.</p>
+        <p class="hw-item__meta" data-f="meta">About 0.17&nbsp;mm of travel per encoder count</p>
+      </li>
+    </ol>
+  </div>
+
+  <div class="hw-proof">
+    <figure class="hw-shot" data-reveal>
+      <div class="media-frame hw-shot__frame">
+        <picture>
+          <source type="image/webp" srcset="assets/photos/build-top-1200.webp 1200w, assets/photos/build-top-2400.webp 2400w" sizes="(min-width: 1344px) 620px, (min-width: 960px) 46vw, 100vw" />
+          <img src="assets/photos/build-top-1200.jpg" alt="Top view photo of the final build with the shell off, blade at the right. The breadboard across the front carries the red Curiosity Nano near the top of the frame and the red ESP32-C3 board near the bottom. Dense jumper wires run to the LCD on the 9 V battery, the green supply board and the 4 x AA pack. Black wheels with blue hubs sit at both sides." width="1200" height="1133" loading="lazy" decoding="async" />
+        </picture>
+        <span class="hw-photo__tag tag tag--real">Photo</span>
+      </div>
+      <figcaption><strong>The final build, shell off.</strong> Seen from above with the blade at the right. The red Curiosity Nano sits near the top of the breadboard and the red ESP32-C3 board near the bottom. The LCD on the 9&nbsp;V battery shows WAITING.</figcaption>
+    </figure>
+
+    <div class="hw-pinout glass" data-reveal style="--reveal-delay: 120ms">
+      <p class="eyebrow eyebrow--bare">Pinout</p>
+      <h3 class="h4 hw-pinout__title">Every wire the firmware uses, on the AVR128DB48.</h3>
+      <div class="hw-pins">
+        <div class="hw-pins__group">
+          <p class="hw-pins__label"><span class="hw-pins__dot" style="--c: var(--pink)"></span>Display, SPI0</p>
+          <ul class="hw-pins__list">
+            <li><code>PA4</code><span>MOSI</span></li>
+            <li><code>PA6</code><span>SCK</span></li>
+            <li><code>PA7</code><span>CS</span></li>
+            <li><code>PC4</code><span>Reset</span></li>
+            <li><code>PC5</code><span>Data or command</span></li>
+          </ul>
+        </div>
+        <div class="hw-pins__group">
+          <p class="hw-pins__label"><span class="hw-pins__dot" style="--c: var(--blue)"></span>Encoders</p>
+          <ul class="hw-pins__list">
+            <li><code>PA2</code><span>Left A, edge interrupt</span></li>
+            <li><code>PA3</code><span>Left B, sampled</span></li>
+            <li><code>PD0</code><span>Right A, edge interrupt</span></li>
+            <li><code>PD1</code><span>Right B, sampled</span></li>
+          </ul>
+        </div>
+        <div class="hw-pins__group">
+          <p class="hw-pins__label"><span class="hw-pins__dot" style="--c: var(--green)"></span>Motor driver</p>
+          <ul class="hw-pins__list">
+            <li><code>PB2</code><span>Left PWM, TCA1 WO2</span></li>
+            <li><code>PB3</code><span>Right PWM, TCA1 WO3</span></li>
+            <li><code>PC0 PC1</code><span>Left direction</span></li>
+            <li><code>PC3 PC2</code><span>Right direction</span></li>
+          </ul>
+        </div>
+        <div class="hw-pins__group">
+          <p class="hw-pins__label"><span class="hw-pins__dot" style="--c: var(--amber)"></span>Serial links</p>
+          <ul class="hw-pins__list">
+            <li><code>PF5</code><span>USART2 RX from ESP32 GPIO21</span></li>
+            <li><code>PF4</code><span>USART2 TX to ESP32 GPIO20</span></li>
+            <li><code>PB0 PB1</code><span>USART3 to the USB debug port</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="hw-later">
+    <figure class="hw-photo" data-reveal>
+      <div class="media-frame hw-photo__frame">
+        <picture>
+          <source srcset="assets/hardware/hardware-mvp.webp" type="image/webp" />
+          <img src="assets/hardware/hardware-mvp.jpg" alt="Top view photo of the MVP robot on a lab bench. A green chassis holds two black wheels, a red motor driver board, AA battery holders and a breadboard with a red Curiosity Nano and an ESP32 board, connected by many jumper wires." width="1080" height="960" loading="lazy" decoding="async" />
+        </picture>
+        <span class="hw-photo__tag tag tag--real">Photo</span>
+      </div>
+      <figcaption><strong>The MVP robot, November 25.</strong> Two drive wheels, the motor driver, AA battery holders and a breadboard carrying the Curiosity Nano and the ESP32 board. Several parts changed after this demo, including the motors, the wheels and the ESP32 board.</figcaption>
+    </figure>
+
+    <div class="hw-planned" data-reveal>
+      <div class="hw-planned__head">
+        <span class="tag tag--future">Not in the final firmware</span>
+        <p class="hw-planned__text">The proposal also promised sensing. These parts were planned or wired, but the final firmware does not read them. Odometry comes from the wheel encoders alone.</p>
+      </div>
+      <ul class="hw-planned__list">
+        <li><strong>6 DoF IMU</strong><span>LSM6DSOX, Adafruit 4438. Wired and checked with a standalone test only.</span></li>
+        <li><strong>Four cliff sensors</strong><span>QRE1113, SparkFun ROB-09453. Planned edge detection.</span></li>
+        <li><strong>Blade force sensor</strong><span>Round FSR, Adafruit 166. Planned contact sensing.</span></li>
+        <li><strong>Forward range sensor</strong><span>Sharp IR in the proposal, HC&#8209;SR04 in the wiring plan. A two can ultrasonic module is mounted in the blade, but the firmware does not read it.</span></li>
+        <li><strong>STOP button and piezo</strong><span>Planned user interface. The printed shell has a round cap and a small hole grille on top, but the firmware reads no button and drives no buzzer.</span></li>
+      </ul>
+    </div>
+  </div>
+</div>

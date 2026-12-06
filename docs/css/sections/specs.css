@@ -1,0 +1,225 @@
+/* Specs: a big numeral grid with hairlines, then a four column spec sheet */
+
+.specs .section-head {
+  margin-bottom: clamp(48px, 6vw, 88px);
+}
+
+.sp-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  overflow: clip;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.02), rgba(255, 255, 255, 0.005));
+}
+
+@media (min-width: 1000px) {
+  .sp-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Corner cells follow the rounded corner, so their own hairlines are not cut off by the clip */
+.sp-cell:nth-child(2) { border-start-end-radius: calc(var(--r-lg) - 1px); }
+.sp-cell:nth-last-child(2) { border-end-start-radius: calc(var(--r-lg) - 1px); }
+.sp-cell:last-child { border-end-end-radius: calc(var(--r-lg) - 1px); }
+
+@media (min-width: 1000px) {
+  .sp-cell:nth-child(2),
+  .sp-cell:nth-last-child(2) { border-radius: 0; }
+  .sp-cell:nth-child(4) { border-start-end-radius: calc(var(--r-lg) - 1px); }
+  .sp-cell:nth-last-child(4) { border-end-start-radius: calc(var(--r-lg) - 1px); }
+}
+
+.sp-cell {
+  --c: var(--pink);
+  --c-rgb: var(--pink-rgb);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: clamp(22px, 2.6vw, 36px) clamp(16px, 2vw, 30px) clamp(20px, 2.2vw, 28px);
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  isolation: isolate;
+  container-type: inline-size;
+}
+
+.sp-cell[data-c='blue'] { --c: var(--blue); --c-rgb: var(--blue-rgb); }
+.sp-cell[data-c='green'] { --c: var(--green); --c-rgb: var(--green-rgb); }
+
+/* a soft glow that follows the pointer, set from specs.js */
+.sp-cell::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 0%), rgba(var(--c-rgb), 0.12), transparent 65%);
+  opacity: 0;
+  transition: opacity var(--dur-3) ease;
+}
+
+.sp-cell:hover::before {
+  opacity: 1;
+}
+
+/* the short accent tick at the top of each cell */
+.sp-cell::after {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: clamp(16px, 2vw, 30px);
+  width: 28px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--c);
+  box-shadow: 0 0 14px rgba(var(--c-rgb), 0.8);
+}
+
+.sp-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  margin: 0 0 var(--space-4);
+  /* --v is the standard numeral size. Units are sized from it, so a cell with a long value keeps the
+     same unit size and spacing as the others. */
+  --v: min(clamp(2.6rem, 1.2rem + 3.8vw, 4.6rem), 25cqi);
+  font-family: var(--font-display);
+  font-size: var(--v);
+  font-weight: 500;
+  letter-spacing: -0.045em;
+  line-height: 0.95;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.sp-value--long {
+  font-size: min(clamp(2.4rem, 1rem + 3.4vw, 4.2rem), 21cqi);
+  /* same line box as a standard numeral, so unit and label sit at the same height as their neighbors */
+  line-height: calc(var(--v) * 0.95);
+}
+
+.sp-times {
+  margin: 0 0.06em;
+  font-weight: 300;
+  color: var(--text-3);
+}
+
+.sp-unit {
+  flex-basis: 100%;
+  margin-top: 0.32em;
+  font-size: max(calc(var(--v) * 0.26), 15px);
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1;
+  color: var(--c);
+}
+
+.sp-label {
+  margin: 0;
+  font-size: var(--step--1);
+  line-height: 1.5;
+  color: var(--text-2);
+  max-width: 30ch;
+}
+
+.sp-src {
+  margin: auto 0 0;
+  padding-top: var(--space-4);
+  font-size: max(11.5px, var(--step--2));
+  letter-spacing: 0.02em;
+  color: var(--text-3);
+  overflow-wrap: break-word;
+}
+
+/* == spec sheet == */
+.sp-fold {
+  margin-top: var(--space-5);
+}
+
+.sp-sheet {
+  display: grid;
+  gap: var(--space-7) var(--space-6);
+}
+
+@media (min-width: 700px) {
+  .sp-fold {
+    margin-top: clamp(56px, 7vw, 104px);
+  }
+}
+
+@media (min-width: 700px) {
+  .sp-sheet {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1100px) {
+  .sp-sheet {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.sp-group {
+  --c: var(--pink);
+  min-width: 0;
+}
+
+.sp-group[data-c='blue'] { --c: var(--blue); }
+.sp-group[data-c='green'] { --c: var(--green); }
+
+.sp-group__title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: var(--space-4);
+  font-family: var(--font-mono);
+  font-size: var(--step--2);
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+.sp-group__title::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 10px var(--c);
+}
+
+.sp-list {
+  margin: 0;
+  border-top: 1px solid var(--line);
+}
+
+.sp-list > div {
+  display: grid;
+  gap: 2px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.sp-list dt {
+  font-size: var(--step--2);
+  color: var(--text-3);
+}
+
+.sp-list dd {
+  margin: 0;
+  font-size: var(--step--1);
+  line-height: 1.45;
+  color: var(--text);
+}
+
+.sp-foot {
+  margin-top: var(--space-6);
+  max-width: 80ch;
+}

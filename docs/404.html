@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Page not found · DeskDozer</title>
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#07080B" />
+    <meta name="color-scheme" content="dark" />
+    <!-- GitHub Pages serves this page at any missing path, so links are resolved from the site root, not from the current URL. -->
+    <script>
+      (function () {
+        var seg = location.pathname.split('/').filter(Boolean)[0]
+        var root = location.hostname.endsWith('github.io') && seg ? '/' + seg + '/' : '/'
+        window.__root = root
+        var css = document.createElement('link')
+        css.rel = 'stylesheet'
+        css.href = root + 'vendor/fonts/fonts.css'
+        document.head.appendChild(css)
+        var icon = document.createElement('link')
+        icon.rel = 'icon'
+        icon.type = 'image/svg+xml'
+        icon.href = root + 'favicon.svg'
+        document.head.appendChild(icon)
+      })()
+    </script>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #07080b;
+        --text: #f2f4f8;
+        --text-2: rgba(242, 244, 248, 0.72);
+        --text-3: rgba(242, 244, 248, 0.54);
+        --line-2: rgba(255, 255, 255, 0.13);
+        --pink: #ff4f9a;
+        --blue: #4fc3ff;
+        --green: #6be38a;
+      }
+      * { box-sizing: border-box }
+      html, body { height: 100% }
+      body {
+        margin: 0;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background:
+          radial-gradient(60vmax 40vmax at 20% 10%, rgba(255, 79, 154, 0.14), transparent 60%),
+          radial-gradient(60vmax 40vmax at 85% 90%, rgba(79, 195, 255, 0.14), transparent 60%),
+          var(--bg);
+        color: var(--text);
+        font-family: 'Inter Variable', Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      main { max-width: 640px; text-align: center }
+      .code {
+        display: inline-block;
+        margin: 0 0 8px;
+        font-family: 'Space Grotesk Variable', 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+        font-size: clamp(6rem, 22vw, 11rem);
+        font-weight: 600;
+        line-height: 0.9;
+        letter-spacing: -0.06em;
+        background: linear-gradient(90deg, var(--pink), var(--blue) 52%, var(--green));
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+      }
+      h1 {
+        margin: 0 0 12px;
+        font-family: 'Space Grotesk Variable', 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+        font-size: clamp(1.6rem, 4vw, 2.3rem);
+        font-weight: 600;
+        letter-spacing: -0.02em;
+      }
+      p { margin: 0 auto 32px; max-width: 46ch; color: var(--text-2); line-height: 1.6 }
+      a.btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 48px;
+        padding: 0 24px;
+        border: 1px solid var(--line-2);
+        border-radius: 999px;
+        background: #fff;
+        color: #07080b;
+        font-weight: 600;
+        text-decoration: none;
+      }
+      a.btn:hover { background: #e9ecf2 }
+      a.btn:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px }
+      .small {
+        margin-top: 40px;
+        font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+        font-size: 12px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--text-3);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p class="code" aria-hidden="true">404</p>
+      <h1>This page drove off the mat.</h1>
+      <p>The address does not match anything on the DeskDozer site. The full project lives on the home page.</p>
+      <a class="btn" id="home" href="./">Back to DeskDozer</a>
+      <p class="small">ESE 5190 · Team 20</p>
+    </main>
+    <script>
+      document.getElementById('home').href = window.__root || './'
+    </script>
+  </body>
+</html>

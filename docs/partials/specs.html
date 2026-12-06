@@ -1,0 +1,109 @@
+<div class="container accent-pink specs">
+  <header class="section-head">
+    <p class="eyebrow" data-reveal="fade"><span class="eyebrow__index">08</span> Specs</p>
+    <h2 id="specs-title" class="section-title reveal-lines"><span class="line"><span>By the</span></span><span class="line"><span class="text-gradient">numbers.</span></span></h2>
+    <p class="lead" data-reveal>Dimensions, rates and limits, read straight from the firmware and app source. Each number names the file it lives in.</p>
+  </header>
+
+  <ul class="sp-grid" role="list">
+    <li class="sp-cell" data-c="pink" data-reveal style="--reveal-delay: 0ms">
+      <p class="sp-value"><span class="sp-num" data-count="100" data-decimals="0">100</span><span class="sp-unit">Hz</span></p>
+      <p class="sp-label">Control loop for position and heading</p>
+      <p class="sp-src mono">firmware/<wbr />src/<wbr />main.c</p>
+    </li>
+    <li class="sp-cell" data-c="blue" data-reveal style="--reveal-delay: 80ms">
+      <p class="sp-value"><span class="sp-num" data-count="115200" data-decimals="0" data-group="0">115200</span><span class="sp-unit">baud</span></p>
+      <p class="sp-label">UART from the ESP32-C3 to the AVR, 8N1</p>
+      <p class="sp-src mono">firmware/<wbr />src/<wbr />uart/<wbr />uart.h</p>
+    </li>
+    <li class="sp-cell" data-c="green" data-reveal style="--reveal-delay: 160ms">
+      <p class="sp-value"><span class="sp-num" data-count="500" data-decimals="0">500</span><span class="sp-unit">commands</span></p>
+      <p class="sp-label">GO_TO commands one route can hold</p>
+      <p class="sp-src mono">firmware/<wbr />src/<wbr />robot/<wbr />path.h</p>
+    </li>
+    <li class="sp-cell" data-c="pink" data-reveal style="--reveal-delay: 240ms">
+      <p class="sp-value"><span class="sp-num" data-count="9" data-decimals="0">9</span><span class="sp-unit">bytes</span></p>
+      <p class="sp-label">Per command: x and y as float32, plus an event byte</p>
+      <p class="sp-src mono">firmware/<wbr />src/<wbr />uart/<wbr />PROTOCOL.md</p>
+    </li>
+    <li class="sp-cell" data-c="blue" data-reveal style="--reveal-delay: 0ms">
+      <p class="sp-value"><span class="sp-num" data-count="1220" data-decimals="0" data-group="0">1220</span><span class="sp-unit">counts</span></p>
+      <p class="sp-label">Encoder counts per wheel turn, measured on the robot</p>
+      <p class="sp-src mono">firmware/<wbr />src/<wbr />sensors/<wbr />motor/<wbr />motor.h</p>
+    </li>
+    <li class="sp-cell" data-c="green" data-reveal style="--reveal-delay: 80ms">
+      <p class="sp-value"><span class="sp-num" data-count="0.5" data-decimals="1">0.5</span><span class="sp-unit">cm</span></p>
+      <p class="sp-label">Arrival tolerance at CAPTURE and push targets. Other targets use 1 cm.</p>
+      <p class="sp-src mono">firmware/<wbr />src/<wbr />constants.h</p>
+    </li>
+    <li class="sp-cell" data-c="pink" data-reveal style="--reveal-delay: 160ms">
+      <p class="sp-value"><span class="sp-num" data-count="7" data-decimals="0">7</span><span class="sp-unit">cm/s</span></p>
+      <p class="sp-label">Push speed cap. Planned pushes run at the 2.8 cm/s floor because push targets are at most 5 cm apart. Seeking is capped at 4.</p>
+      <p class="sp-src mono">firmware/<wbr />src/<wbr />constants.h</p>
+    </li>
+    <li class="sp-cell" data-c="blue" data-reveal style="--reveal-delay: 240ms">
+      <p class="sp-value sp-value--long"><span class="sp-num" data-count="120" data-decimals="0">120</span><span class="sp-times">×</span><span class="sp-num" data-count="100" data-decimals="0">100</span><span class="sp-unit">cm</span></p>
+      <p class="sp-label">Work area the planner maps the desk onto</p>
+      <p class="sp-src mono">app/<wbr />src/<wbr />constants.ts</p>
+    </li>
+  </ul>
+
+  <details class="fold sp-fold" data-fold="mobile">
+    <summary>Show the full spec sheet</summary>
+  <div class="sp-sheet">
+    <div class="sp-group" role="group" data-c="pink" aria-labelledby="sp-robot" data-reveal>
+      <h3 class="sp-group__title" id="sp-robot">Robot</h3>
+      <dl class="sp-list">
+        <div><dt>Microcontroller</dt><dd>AVR128DB48 Curiosity Nano at 4 MHz</dd></div>
+        <div><dt>Wi-Fi bridge</dt><dd>SparkFun Pro Micro ESP32-C3</dd></div>
+        <div><dt>Motor driver</dt><dd>TB6612FNG dual H bridge, Adafruit 2448</dd></div>
+        <div><dt>Wheels</dt><dd>6.5 cm diameter, 20 cm apart</dd></div>
+        <div><dt>Planner footprint</dt><dd>24 × 20 cm, width by length</dd></div>
+        <div><dt>Body</dt><dd>White base plate, printed shell, flat blade with angled wings</dd></div>
+        <div><dt>Power</dt><dd>4 AA for the motors, 9&nbsp;V battery for logic</dd></div>
+        <div><dt>Screen</dt><dd>ST7735R, 128 × 160 RGB565</dd></div>
+      </dl>
+    </div>
+    <div class="sp-group" role="group" data-c="blue" aria-labelledby="sp-motion" data-reveal>
+      <h3 class="sp-group__title" id="sp-motion">Motion</h3>
+      <dl class="sp-list">
+        <div><dt>Seek speed cap</dt><dd>4 cm/s</dd></div>
+        <div><dt>Push speed cap</dt><dd>7 cm/s, 3 cm/s while turning</dd></div>
+        <div><dt>Full PWM speed</dt><dd>about 20 cm/s, loaded</dd></div>
+        <div><dt>Heading tolerance</dt><dd>0.1 rad before driving</dd></div>
+        <div><dt>Realign</dt><dd>stop and turn again past 0.26 rad</dd></div>
+        <div><dt>Steering deadband</dt><dd>0.035 rad, about 2 degrees</dd></div>
+        <div><dt>Seek timeout</dt><dd>45 s per move</dd></div>
+        <div><dt>Stall check</dt><dd>under 20 counts in 1.5 s stops the route</dd></div>
+      </dl>
+    </div>
+    <div class="sp-group" role="group" data-c="green" aria-labelledby="sp-link" data-reveal>
+      <h3 class="sp-group__title" id="sp-link">Link</h3>
+      <dl class="sp-list">
+        <div><dt>Phone to ESP32</dt><dd>HTTP POST /commands, JSON</dd></div>
+        <div><dt>ESP32 to AVR</dt><dd>UART 115200 8N1</dd></div>
+        <div><dt>Route packet</dt><dd>4 sync bytes, 2 byte count, 9 bytes per command</dd></div>
+        <div><dt>Route checks</dt><dd>sync word and range checks, no checksum</dd></div>
+        <div><dt>Pose telemetry</dt><dd>34 bytes at about 5 Hz, XOR checksum</dd></div>
+        <div><dt>Live dashboard</dt><dd>polls GET /pose every 100 ms</dd></div>
+      </dl>
+    </div>
+    <div class="sp-group" role="group" data-c="pink" aria-labelledby="sp-planner-and-app" data-reveal>
+      <h3 class="sp-group__title" id="sp-planner-and-app">Planner and app</h3>
+      <dl class="sp-list">
+        <div><dt>Grid</dt><dd>1 cm cells over 120 × 100 cm</dd></div>
+        <div><dt>Approach search</dt><dd>Theta* on the 1 cm grid</dd></div>
+        <div><dt>Push search budget</dt><dd>60,000 steps of 1 cm per object, shared by all push angles</dd></div>
+        <div><dt>Collision checks</dt><dd>every 0.25 cm and 3 degrees</dd></div>
+        <div><dt>Robot clearance</dt><dd>15.6 cm radius circle</dd></div>
+        <div><dt>Push targets</dt><dd>at most 5 cm apart</dd></div>
+        <div><dt>Objects per photo</dt><dd>up to 24</dd></div>
+        <div><dt>State art in flash</dt><dd>50907 bytes for 3 screens</dd></div>
+      </dl>
+    </div>
+  </div>
+
+  </details>
+
+  <p class="sp-foot caption" data-reveal="fade">Speeds are firmware limits, not measured averages. The 20 cm/s full PWM figure is an approximate loaded speed from the firmware constants.</p>
+</div>

@@ -1,0 +1,733 @@
+/* Renders: curated gallery from assets/media/manifest.json, lab photos and figures, optional demo video, lightbox */
+
+.renders > * + * {
+  margin-top: clamp(56px, 7vw, 104px);
+}
+
+.renders > .section-head + * {
+  margin-top: 0;
+}
+
+.rd-group-head {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  column-gap: var(--space-4);
+  row-gap: var(--space-2);
+  margin-bottom: var(--space-6);
+  max-width: 880px;
+}
+
+.rd-group-head .tag {
+  align-self: center;
+}
+
+.rd-group-head__title {
+  font-size: var(--step-3);
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+}
+
+.rd-group-head__text {
+  grid-column: 1 / -1;
+  color: var(--text-2);
+  max-width: 64ch;
+}
+
+.rd-group-head__text a {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: rgba(var(--blue-rgb), 0.6);
+  text-underline-offset: 3px;
+}
+
+/* The gallery head spans the row so the loop toggle sits at its right end */
+.rd-gallery .rd-group-head {
+  max-width: none;
+}
+
+/* The play badge on reduced motion tiles goes away once the visitor plays the loops */
+#renders.is-mounted:not(.rd-loops-paused) .rd-tile__play {
+  display: none;
+}
+
+.rd-pause {
+  justify-self: end;
+  align-self: center;
+}
+
+.rd-pause::before {
+  content: '';
+  width: 8px;
+  height: 10px;
+  margin-right: 8px;
+  border-inline: 2.5px solid currentColor;
+}
+
+.rd-pause.is-paused::before {
+  width: 0;
+  height: 0;
+  border-inline: 0;
+  border-left: 8px solid currentColor;
+  border-block: 5px solid transparent;
+}
+
+/* == demo video == */
+.rd-demo__frame {
+  border-radius: var(--r-xl);
+}
+
+/* == gallery grid ==
+   Every tile keeps the 16 by 10 frame of the renders, and the caption sits below the picture.
+   Desktop: two wide tiles, then a row of three. Tablet: one full width tile, then pairs.
+   Phones: one row that scrolls sideways, with the next tile peeking in. */
+.rd-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-6) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rd-grid > li {
+  min-width: 0;
+}
+
+.rd-fig {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.rd-fig .rd-tile {
+  aspect-ratio: 16 / 10;
+  height: auto;
+}
+
+.rd-fig__cap {
+  margin-top: var(--space-3);
+  font-size: var(--step--1);
+  line-height: 1.5;
+  color: var(--text-2);
+  max-width: 62ch;
+}
+
+@media (min-width: 600px) and (max-width: 899px) {
+  .rd-grid > li:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 599px) {
+  .rd-gallery .rd-grid {
+    display: flex;
+    gap: var(--space-3);
+    margin-inline: calc(var(--gutter, 20px) * -1);
+    padding: 2px var(--gutter, 20px) var(--space-3);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--gutter, 20px);
+    scrollbar-width: none;
+  }
+
+  .rd-grid::-webkit-scrollbar {
+    display: none;
+  }
+
+  .rd-grid > li {
+    flex: 0 0 86%;
+    scroll-snap-align: start;
+  }
+
+  /* Tiles off to the side never cross the viewport vertically, so they skip the reveal and are
+     already visible when they peek in */
+  .js .rd-grid > li[data-reveal] {
+    opacity: 1;
+    transform: none;
+    filter: none;
+    transition: none;
+  }
+}
+
+@media (min-width: 900px) {
+  .rd-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: var(--space-6) var(--space-4);
+  }
+
+  .rd-grid > li { grid-column: span 2; }
+  .rd-grid > li.is-wide { grid-column: span 3; }
+}
+
+/* == tiles == */
+.rd-tile {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--bg-2);
+  overflow: hidden;
+  cursor: zoom-in;
+  color: inherit;
+  text-align: left;
+  isolation: isolate;
+  box-shadow: var(--shadow-1);
+  transition: border-color var(--dur-3) var(--ease-out), box-shadow var(--dur-3) var(--ease-out), transform var(--dur-3) var(--ease-out);
+}
+
+.rd-tile:hover {
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow-2), 0 0 70px -30px rgba(var(--accent-rgb), 0.6);
+}
+
+.rd-tile:active {
+  transform: scale(0.995);
+}
+
+.rd-tile img,
+.rd-tile video,
+.rd-tile picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 1400ms var(--ease-out), filter var(--dur-3) ease;
+}
+
+.rd-tile:hover img,
+.rd-tile:hover video {
+  transform: scale(1.035);
+}
+
+.rd-tile__tag {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 2;
+  background: rgba(7, 8, 11, 0.85);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.rd-tile__zoom {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--line-2);
+  background: rgba(7, 8, 11, 0.55);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: var(--text);
+  opacity: 0;
+  transform: scale(0.85);
+  transition: opacity var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-out);
+}
+
+.rd-tile__zoom svg {
+  width: 14px;
+  height: 14px;
+}
+
+.rd-tile:hover .rd-tile__zoom,
+.rd-tile:focus-visible .rd-tile__zoom {
+  opacity: 1;
+  transform: none;
+}
+
+.rd-tile__play {
+  display: none;
+}
+
+.rd-pause {
+  justify-self: end;
+  align-self: center;
+}
+
+.rd-pause::before {
+  content: '';
+  width: 8px;
+  height: 10px;
+  margin-right: 8px;
+  border-inline: 2.5px solid currentColor;
+}
+
+.rd-pause.is-paused::before {
+  width: 0;
+  height: 0;
+  border-inline: 0;
+  border-left: 8px solid currentColor;
+  border-block: 5px solid transparent;
+}
+
+/* == demo video == */
+.rd-demo__frame {
+  border-radius: var(--r-xl);
+}
+
+/* == gallery grid ==
+   Every tile keeps the 16 by 10 frame of the renders, and the caption sits below the picture.
+   Desktop: two wide tiles, then a row of three. Tablet: one full width tile, then pairs.
+   Phones: one row that scrolls sideways, with the next tile peeking in. */
+.rd-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-6) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rd-grid > li {
+  min-width: 0;
+}
+
+.rd-fig {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.rd-fig .rd-tile {
+  aspect-ratio: 16 / 10;
+  height: auto;
+}
+
+.rd-fig__cap {
+  margin-top: var(--space-3);
+  font-size: var(--step--1);
+  line-height: 1.5;
+  color: var(--text-2);
+  max-width: 62ch;
+}
+
+@media (min-width: 600px) and (max-width: 899px) {
+  .rd-grid > li:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 599px) {
+  .rd-gallery .rd-grid {
+    display: flex;
+    gap: var(--space-3);
+    margin-inline: calc(var(--gutter, 20px) * -1);
+    padding: 2px var(--gutter, 20px) var(--space-3);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--gutter, 20px);
+    scrollbar-width: none;
+  }
+
+  .rd-grid::-webkit-scrollbar {
+    display: none;
+  }
+
+  .rd-grid > li {
+    flex: 0 0 86%;
+    scroll-snap-align: start;
+  }
+
+  /* Tiles off to the side never cross the viewport vertically, so they skip the reveal and are
+     already visible when they peek in */
+  .js .rd-grid > li[data-reveal] {
+    opacity: 1;
+    transform: none;
+    filter: none;
+    transition: none;
+  }
+}
+
+@media (min-width: 900px) {
+  .rd-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: var(--space-6) var(--space-4);
+  }
+
+  .rd-grid > li { grid-column: span 2; }
+  .rd-grid > li.is-wide { grid-column: span 3; }
+}
+
+/* == tiles == */
+.rd-tile {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--bg-2);
+  overflow: hidden;
+  cursor: zoom-in;
+  color: inherit;
+  text-align: left;
+  isolation: isolate;
+  box-shadow: var(--shadow-1);
+  transition: border-color var(--dur-3) var(--ease-out), box-shadow var(--dur-3) var(--ease-out), transform var(--dur-3) var(--ease-out);
+}
+
+.rd-tile:hover {
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow-2), 0 0 70px -30px rgba(var(--accent-rgb), 0.6);
+}
+
+.rd-tile:active {
+  transform: scale(0.995);
+}
+
+.rd-tile img,
+.rd-tile video,
+.rd-tile picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 1400ms var(--ease-out), filter var(--dur-3) ease;
+}
+
+.rd-tile:hover img,
+.rd-tile:hover video {
+  transform: scale(1.035);
+}
+
+.rd-tile__tag {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 2;
+  background: rgba(7, 8, 11, 0.85);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.rd-tile__zoom {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--line-2);
+  background: rgba(7, 8, 11, 0.55);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: var(--text);
+  opacity: 0;
+  transform: scale(0.85);
+  transition: opacity var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-out);
+}
+
+.rd-tile__zoom svg {
+  width: 14px;
+  height: 14px;
+}
+
+.rd-tile:hover .rd-tile__zoom,
+.rd-tile:focus-visible .rd-tile__zoom {
+  opacity: 1;
+  transform: none;
+}
+
+.rd-tile__cap {
+  position: absolute;
+  inset: auto 0 0 0;
+  z-index: 2;
+  padding: 40px 16px 14px;
+  font-size: var(--step--1);
+  line-height: 1.45;
+  color: var(--text);
+  text-shadow: 0 1px 12px rgba(7, 8, 11, 0.9);
+  transform: translateY(6px);
+  opacity: 0.9;
+  transition: transform var(--dur-3) var(--ease-out), opacity var(--dur-3) var(--ease-out);
+}
+
+.rd-tile:hover .rd-tile__cap,
+.rd-tile:focus-visible .rd-tile__cap {
+  transform: none;
+  opacity: 1;
+}
+
+.rd-tile__play {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--text-inverse);
+  box-shadow: var(--glow-blue);
+}
+
+.rd-tile__play svg {
+  width: 22px;
+  height: 22px;
+  margin-left: 3px;
+}
+
+/* figures drawn on a white page sit in a dark glass frame, dimmed so they never outshine the photo */
+.rd-tile--figure {
+  /* the top band leaves room for the tag, so it never covers the drawing */
+  padding: 48px clamp(16px, 2vw, 24px) clamp(16px, 2vw, 24px);
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(var(--accent-rgb), 0.07), transparent 60%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.015)),
+    var(--bg-2);
+  border-color: var(--line-2);
+}
+
+.rd-tile--figure img {
+  object-fit: contain;
+  border-radius: var(--r-xs);
+  filter: brightness(0.86) contrast(1.05);
+}
+
+.rd-tile--figure:hover img {
+  filter: brightness(0.94) contrast(1.05);
+}
+
+/* == lab grid == */
+.rd-lab__grid {
+  display: grid;
+  gap: var(--space-6) var(--space-4);
+}
+
+.rd-lab__item {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+}
+
+.rd-lab__item .rd-tile {
+  aspect-ratio: 4 / 3;
+  height: auto;
+}
+
+.rd-lab__item figcaption {
+  margin-top: var(--space-4);
+  font-size: var(--step--1);
+  line-height: 1.55;
+  color: var(--text-3);
+  max-width: 62ch;
+}
+
+.rd-lab__item figcaption strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* Three figures in one row from tablets up, and a sideways row on phones.
+   The real photos lead the page in the build section, and the MVP photo lives in the hardware section. */
+@media (min-width: 600px) {
+  .rd-lab__grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 599px) {
+  .rd-lab__grid {
+    display: flex;
+    gap: var(--space-4);
+    margin-inline: calc(var(--gutter, 20px) * -1);
+    padding: 2px var(--gutter, 20px) var(--space-3);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--gutter, 20px);
+    scrollbar-width: none;
+  }
+
+  .rd-lab__grid::-webkit-scrollbar {
+    display: none;
+  }
+
+  .rd-lab__item {
+    flex: 0 0 82%;
+    scroll-snap-align: start;
+  }
+
+  .js .rd-lab__grid > [data-reveal] {
+    opacity: 1;
+    transform: none;
+    filter: none;
+    transition: none;
+  }
+}
+
+/* == lightbox == */
+.rd-lightbox {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  overflow: hidden;
+}
+
+.rd-lightbox::backdrop {
+  background: rgba(4, 5, 7, 0.88);
+  -webkit-backdrop-filter: blur(18px) saturate(120%);
+  backdrop-filter: blur(18px) saturate(120%);
+}
+
+.rd-lightbox[open] {
+  animation: rd-lb-in 420ms var(--ease-out);
+}
+
+.rd-lightbox[open]::backdrop {
+  animation: rd-lb-fade 420ms ease;
+}
+
+@keyframes rd-lb-in {
+  from { opacity: 0; transform: scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes rd-lb-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.rd-lightbox__stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: clamp(56px, 7vh, 80px) clamp(16px, 7vw, 104px) clamp(24px, 4vh, 40px);
+}
+
+.rd-lightbox__figure {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  max-width: 100%;
+  max-height: 100%;
+  margin: 0;
+}
+
+.rd-lightbox__media {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+}
+
+.rd-lightbox__media img,
+.rd-lightbox__media video {
+  display: block;
+  max-width: min(100%, 1600px);
+  max-height: calc(100dvh - 200px);
+  width: auto;
+  height: auto;
+  border-radius: var(--r-md);
+  box-shadow: 0 40px 120px -30px rgba(0, 0, 0, 0.9);
+}
+
+.rd-lightbox__media img.is-figure {
+  background: #ffffff;
+  padding: 16px;
+  filter: brightness(0.92);
+}
+
+.rd-lightbox__caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 14px;
+  max-width: 78ch;
+  margin: 0;
+  font-size: var(--step--1);
+  color: var(--text-2);
+  text-align: center;
+}
+
+.rd-lightbox__count {
+  color: var(--text-3);
+  font-size: var(--step--2);
+}
+
+.rd-lightbox__btn {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 1px solid var(--line-2);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  transition: background-color var(--dur-2) ease, border-color var(--dur-2) ease, transform var(--dur-2) var(--ease-out);
+}
+
+.rd-lightbox__btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: var(--line-strong);
+}
+
+.rd-lightbox__btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.rd-lightbox__btn[hidden] {
+  display: none;
+}
+
+.rd-lightbox__close {
+  top: 16px;
+  right: 16px;
+}
+
+.rd-lightbox__prev,
+.rd-lightbox__next {
+  top: 50%;
+  margin-top: -24px;
+}
+
+.rd-lightbox__prev { left: clamp(8px, 2vw, 32px); }
+.rd-lightbox__next { right: clamp(8px, 2vw, 32px); }
+
+@media (max-width: 700px) {
+  .rd-lightbox__prev,
+  .rd-lightbox__next {
+    top: auto;
+    bottom: 16px;
+    margin-top: 0;
+  }
+
+  .rd-lightbox__stage {
+    padding-bottom: 84px;
+  }
+
+  .rd-lightbox__media img,
+  .rd-lightbox__media video {
+    max-height: calc(100dvh - 260px);
+  }
+}

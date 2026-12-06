@@ -1,0 +1,45 @@
+{
+  "source": "firmware/src/display/powerpuff_sprites.h, firmware/src/display/lcd.c",
+  "format": "RLE of RGB565, 3 bytes per run (count, high byte, low byte), 128x160, row-major",
+  "width": 128,
+  "height": 160,
+  "panelNote": "lcd.c sets MADCTL 0xC0 (MY and MX), so the panel shows this buffer rotated 180 degrees on the glass. Files here keep the stored orientation.",
+  "states": {
+    "WAITING": {
+      "enumValue": 0,
+      "character": "Bubbles",
+      "accent": "#4FC3FF",
+      "scene": "Bubbles standing on grass, light blue background, caption WAITING",
+      "file1x": "waiting.png",
+      "file8x": "waiting@8x.png",
+      "runs": 3321,
+      "bytes": 9963,
+      "uncompressedBytes": 40960,
+      "uniqueColors": 520
+    },
+    "SEEKING": {
+      "enumValue": 1,
+      "character": "Blossom",
+      "accent": "#FF4F9A",
+      "scene": "Blossom searching the grass with a magnifying glass, pink background, caption SEEKING",
+      "file1x": "seeking.png",
+      "file8x": "seeking@8x.png",
+      "runs": 5992,
+      "bytes": 17976,
+      "uncompressedBytes": 40960,
+      "uniqueColors": 760
+    },
+    "PUSHING": {
+      "enumValue": 2,
+      "character": "Buttercup",
+      "accent": "#6BE38A",
+      "scene": "Buttercup pushing Mojo Jojo off a cliff, green background, caption PUSHING",
+      "file1x": "pushing.png",
+      "file8x": "pushing@8x.png",
+      "runs": 7656,
+      "bytes": 22968,
+      "uncompressedBytes": 40960,
+      "uniqueColors": 932
+    }
+  }
+}

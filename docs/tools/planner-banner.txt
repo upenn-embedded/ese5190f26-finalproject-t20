@@ -1,0 +1,5 @@
+// DeskDozer planner, bundled for the browser from the real app sources in app/src
+// (pathPlanning, robotUpload, configurationGrid, previewTimeline, geometry, constants, planningBoard, objectMeasurements).
+// Generated file. Do not edit by hand. Regenerate from the repo root with
+//   npx esbuild@0.28.2 docs/tools/planner-entry.ts --bundle --format=esm --target=es2020 --outfile=docs/js/vendor/planner.js --banner:js="$(cat docs/tools/planner-banner.txt)"
+// Units are cm and radians in the table frame. x runs along the 120 cm table length, y along the 100 cm width.

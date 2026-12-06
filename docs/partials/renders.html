@@ -1,0 +1,76 @@
+<div class="container accent-blue renders">
+  <header class="section-head">
+    <p class="eyebrow" data-reveal="fade"><span class="eyebrow__index">06</span> Renders</p>
+    <h2 id="renders-title" class="section-title reveal-lines"><span class="line"><span>Rendered, and</span></span><span class="line"><span class="text-gradient">from the lab.</span></span></h2>
+    <p class="lead" data-reveal>Renders built from the code and from photos of the finished robot, next to figures from the project. Every image says what it is.</p>
+  </header>
+
+  <div class="demo-video rd-demo" data-demo-video hidden>
+    <div class="rd-group-head">
+      <span class="tag tag--real">Footage</span>
+      <h3 class="rd-group-head__title">See it run.</h3>
+      <p class="rd-group-head__text">Real footage of DeskDozer.</p>
+    </div>
+    <div class="media-frame rd-demo__frame"><div class="demo-video__frame"></div></div>
+  </div>
+
+  <div class="rd-gallery" data-rd-gallery hidden>
+    <div class="rd-group-head">
+      <h3 class="rd-group-head__title">Renders</h3>
+      <button class="btn btn--ghost btn--sm rd-pause" type="button" data-rd-pause hidden>Pause loops</button>
+      <p class="rd-group-head__text">Stills and loops rendered from the same 3D model the page runs live, matched to the photos of the open build and the printed shell in <a href="#build">the real robot section</a>.</p>
+    </div>
+    <ul class="rd-grid" role="list" data-rd-grid></ul>
+  </div>
+
+  <div class="rd-lab" id="renders-lab">
+    <div class="rd-group-head">
+      <h3 class="rd-group-head__title">From the lab</h3>
+      <p class="rd-group-head__text">The figures we drew along the way, from the proposal to the MVP. The MVP robot itself is in <a href="#hardware" data-jump-target="#hardware .hw-photo">the hardware section</a>.</p>
+    </div>
+    <div class="rd-lab__grid" data-reveal-stagger="90">
+      <figure class="rd-lab__item rd-lab__item--sketch" data-reveal>
+        <button class="rd-tile rd-tile--figure" type="button" data-lightbox="lab" data-full="assets/renders/lab-proposal-layout.webp" data-tag="Proposal figure" data-tag-kind="future" aria-label="Open figure: proposal layout with dimensions">
+          <img src="assets/renders/lab-proposal-layout.webp" alt="Proposal drawing of the DeskDozer layout in millimeters, in top and side views. It shows a concave floating blade, cliff sensors at each corner, a Sharp IR sensor, a force sensor behind the blade, a gyro at the axle, a power bank, a ball caster and the motor driver." width="1200" height="1163" loading="lazy" decoding="async" />
+          <span class="rd-tile__tag tag tag--future">Proposal figure</span>
+          <span class="rd-tile__zoom" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M7 3H3v4M9 13h4V9M3 3l4 4M13 13 9 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        </button>
+        <figcaption><strong>The plan, October.</strong> The proposal layout shows cliff sensors, an IR rangefinder and a force sensor. The final firmware does not use them yet.</figcaption>
+      </figure>
+
+      <figure class="rd-lab__item rd-lab__item--diagram" data-reveal>
+        <button class="rd-tile rd-tile--figure" type="button" data-lightbox="lab" data-full="assets/renders/lab-mvp-diagram.webp" data-tag="MVP diagram" data-tag-kind="real" aria-label="Open figure: MVP block diagram">
+          <img src="assets/renders/lab-mvp-diagram.webp" alt="MVP block diagram. SAM 3 finds the objects for the phone app over HTTPS. The phone app sends waypoints over Wi-Fi to a Feather ESP32-S3, which forwards them over UART at 115200 baud to the AVR128DB48. The AVR drives a dual H bridge with two PWM and four direction lines, reads two encoders, and prints debug output to a laptop over USB serial." width="1600" height="824" loading="lazy" decoding="async" />
+          <span class="rd-tile__tag tag tag--real">MVP diagram</span>
+          <span class="rd-tile__zoom" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M7 3H3v4M9 13h4V9M3 3l4 4M13 13 9 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        </button>
+        <figcaption><strong>MVP block diagram.</strong> The MVP used a Feather ESP32-S3 as the Wi-Fi bridge. The final build uses an ESP32-C3.</figcaption>
+      </figure>
+
+      <figure class="rd-lab__item rd-lab__item--flow" data-reveal>
+        <button class="rd-tile rd-tile--figure" type="button" data-lightbox="lab" data-full="assets/renders/lab-proposal-push.webp" data-tag="Proposal figure" data-tag-kind="future" aria-label="Open figure: proposal push plan example">
+          <img src="assets/renders/lab-proposal-push.webp" alt="Proposal example of a push plan on the tabletop mat. Four objects each have a goal inside a safe region. Two get one straight push and two get a push, a reposition and a second push. The robot waits at HOME in the corner." width="1400" height="788" loading="lazy" decoding="async" />
+          <span class="rd-tile__tag tag tag--future">Proposal figure</span>
+          <span class="rd-tile__zoom" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M7 3H3v4M9 13h4V9M3 3l4 4M13 13 9 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        </button>
+        <figcaption><strong>Proposal push plan.</strong> The plan allowed up to two pushes per object. The final planner uses one straight push per object, at the exact angle to its target.</figcaption>
+      </figure>
+    </div>
+  </div>
+
+  <dialog class="rd-lightbox" aria-label="Image viewer">
+    <div class="rd-lightbox__stage">
+      <figure class="rd-lightbox__figure">
+        <div class="rd-lightbox__media" data-lb-media></div>
+        <figcaption class="rd-lightbox__caption">
+          <span class="tag" data-lb-tag></span>
+          <span class="rd-lightbox__text" data-lb-text></span>
+          <span class="rd-lightbox__count mono" data-lb-count></span>
+        </figcaption>
+      </figure>
+      <button class="rd-lightbox__btn rd-lightbox__prev" type="button" data-lb-prev aria-label="Previous image"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button class="rd-lightbox__btn rd-lightbox__next" type="button" data-lb-next aria-label="Next image"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button class="rd-lightbox__btn rd-lightbox__close" type="button" data-lb-close aria-label="Close viewer"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+    </div>
+  </dialog>
+</div>

@@ -1,0 +1,155 @@
+<div class="glow glow--blue pl-glow pl-glow--a" aria-hidden="true"></div>
+<div class="glow glow--pink pl-glow pl-glow--b" aria-hidden="true"></div>
+<div class="container container--wide accent-blue pl">
+  <header class="section-head pl-head">
+    <p class="eyebrow pl-head__eyebrow" data-reveal="fade"><span class="eyebrow__index">02</span> Planner</p>
+    <h2 id="planner-title" class="section-title pl-head__title reveal-lines"><span class="line"><span>Clear path in,</span></span><span class="line"><span class="text-gradient">straight push out.</span></span></h2>
+    <p class="lead pl-head__lead" data-reveal>The planning code from the phone app, running live in your browser. Drag a numbered target, press Plan route, and watch the robot work through the exact GO_TO commands it would receive.</p>
+  </header>
+
+  <div class="pl-console" data-reveal="fade">
+    <div class="pl-stage glass glass--flat">
+      <div class="scene pl-scene" style="--scene-ratio: 16 / 11">
+        <img class="scene__poster" src="assets/planner/poster.webp" alt="Simulated view of the desk mat: the robot at its start corner, three blocks, and a planned approach path and straight push drawn as glowing lines" width="1600" height="1100" loading="lazy" decoding="async" />
+        <div class="pl-tags">
+          <span class="tag tag--sim">Simulation</span>
+          <span class="pl-codechip">Live <code>pathPlanning.ts</code></span>
+        </div>
+        <div class="pl-viewbar">
+          <div class="segmented pl-view" role="group" aria-label="Camera view">
+            <button type="button" data-view="angle" aria-pressed="true">Angle</button>
+            <button type="button" data-view="top" aria-pressed="false">Top</button>
+          </div>
+          <button type="button" class="pl-toggle" data-action="clearance" aria-pressed="false">
+            <span class="pl-toggle__swatch" aria-hidden="true"></span><span class="pl-toggle__text">Keep out zone</span>
+          </button>
+        </div>
+        <div class="pl-overlay">
+          <div class="pl-labels" aria-hidden="true"></div>
+          <div class="pl-handles" role="group" aria-label="Block targets"></div>
+        </div>
+        <p class="pl-scenestatus" data-state="idle" aria-hidden="true"><span class="pl-scenestatus__dot"></span><span class="pl-scenestatus__text"></span></p>
+        <p class="pl-hint" aria-hidden="true"><span class="pl-hint__dot"></span><span class="pl-hint__text">Drag a number to set where that block goes</span></p>
+        <div class="pl-fallback">
+          <p>This view needs a canvas. The status, command list and packet still come from the real planner.</p>
+        </div>
+      </div>
+
+      <div class="pl-controls">
+        <div class="pl-buttons">
+          <button type="button" class="btn btn--primary pl-btn-plan" data-action="plan">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 12.5c2-5 4.5-1 6.5-5s3.5-3 4.5-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="2.5" cy="12.5" r="1.6" fill="currentColor"/><circle cx="13.5" cy="3.5" r="1.6" fill="currentColor"/></svg>
+            <span>Plan route</span>
+          </button>
+          <button type="button" class="btn btn--icon pl-btn-play" data-action="play" aria-label="Play">
+            <svg class="pl-ico-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.2v9.6L12.6 8z" fill="currentColor"/></svg>
+            <svg class="pl-ico-pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 3h2.4v10H4.5zM9.1 3h2.4v10H9.1z" fill="currentColor"/></svg>
+          </button>
+          <button type="button" class="btn btn--icon btn--ghost" data-action="reset" aria-label="Rewind to start">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.2 8a4.8 4.8 0 1 0 1.5-3.5M3.2 2.6v2.6h2.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <button type="button" class="btn btn--sm btn--ghost pl-btn-random" data-action="randomize" aria-label="Try another layout">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.2" y="2.2" width="11.6" height="11.6" rx="2.6" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="5.6" cy="5.6" r="1.1" fill="currentColor"/><circle cx="10.4" cy="10.4" r="1.1" fill="currentColor"/><circle cx="10.4" cy="5.6" r="1.1" fill="currentColor"/><circle cx="5.6" cy="10.4" r="1.1" fill="currentColor"/></svg>
+            <span>Try another layout</span>
+          </button>
+        </div>
+        <div class="pl-scrub">
+          <label class="visually-hidden" for="pl-scrubber">Playback position</label>
+          <input id="pl-scrubber" class="pl-range" type="range" min="0" max="1000" step="1" value="0" disabled />
+          <span class="pl-time" aria-hidden="true"><span data-f="t">0.0</span><span class="pl-time__sep">/</span><span data-f="dur">0.0</span> s</span>
+        </div>
+        <ol class="pl-phases" aria-label="Phase">
+          <li data-phase="Approach"><span class="pl-phases__dot"></span>Approach</li>
+          <li data-phase="Capture"><span class="pl-phases__dot"></span>Capture</li>
+          <li data-phase="Push"><span class="pl-phases__dot"></span>Push</li>
+          <li data-phase="Release"><span class="pl-phases__dot"></span>Release</li>
+        </ol>
+      </div>
+    </div>
+
+    <aside class="pl-side" aria-label="Planner output">
+      <div class="pl-card pl-status glass glass--flat" data-state="idle">
+        <div class="pl-status__top">
+          <img class="pl-lcd" src="assets/lcd/waiting.png" alt="Robot screen showing WAITING with Bubbles" width="128" height="160" data-f="lcd" />
+          <div class="pl-status__state">
+            <p class="pl-kicker">Robot state</p>
+            <p class="pl-opstate" data-f="op">WAITING</p>
+            <p class="pl-kicker pl-kicker--sub">LCD sprite from the firmware</p>
+          </div>
+        </div>
+        <div class="pl-status__body" role="status" aria-live="polite">
+          <p class="pl-status__title"><span class="pl-status__dot" aria-hidden="true"></span><span data-f="title">Ready to plan</span></p>
+          <p class="pl-status__text" data-f="text">Drag a numbered target, then press Plan route.</p>
+        </div>
+        <button type="button" class="btn btn--sm btn--ghost pl-btn-snap" data-action="snap" hidden>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.2" fill="currentColor"/><circle cx="8" cy="8" r="5.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2.2 2.2"/></svg>
+          <span>Find a spot that works</span>
+        </button>
+        <dl class="pl-metrics">
+          <div><dt>Blocks moved</dt><dd data-f="blocks">0</dd></div>
+          <div><dt>Commands</dt><dd data-f="cmds">0</dd></div>
+          <div><dt>Packet</dt><dd><span data-f="bytes">0</span><small> B</small></dd></div>
+          <div><dt>Planned in</dt><dd><span data-f="ms">0</span><small> ms</small></dd></div>
+        </dl>
+      </div>
+
+      <div class="pl-card pl-cmds glass glass--flat">
+        <div class="pl-card__head">
+          <h3 class="pl-card__title">GO_TO commands</h3>
+          <span class="pl-card__meta">POST /commands</span>
+        </div>
+        <ol class="pl-cmdlist" data-f="cmdlist" aria-label="GO_TO commands for the robot" tabindex="0">
+          <li class="pl-empty">Plan a route to see the commands.</li>
+        </ol>
+      </div>
+
+      <div class="pl-card pl-hex glass glass--flat">
+        <div class="pl-card__head">
+          <h3 class="pl-card__title">UART packet</h3>
+          <span class="pl-card__meta">ESP32 to AVR, 115200 8N1</span>
+        </div>
+        <div class="pl-hexkey" aria-hidden="true">
+          <span class="pl-key pl-key--sync">sync</span><span class="pl-key pl-key--len">count</span><span class="pl-key pl-key--x">x float32</span><span class="pl-key pl-key--y">y float32</span><span class="pl-key pl-key--ev">event</span>
+        </div>
+        <div class="pl-hexview" data-f="hex" role="region" aria-label="Packet bytes in hexadecimal, little endian" tabindex="0">
+          <p class="pl-empty">The framed bytes appear here.</p>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="pl-notes" data-reveal>
+    <p class="caption pl-caption">A simulated desk mat at true scale, 120 by 100 cm, with the finished robot, shell on as in the photos, at its start pose and three blocks. Planning runs the app's own code: an approach path that keeps the robot clear of every block, then one straight push to the target. The list and the hex view show the commands the app would post to the ESP32 and the exact bytes the ESP32 would frame for the robot.</p>
+    <details class="fold pl-fold" data-fold="mobile">
+      <summary>How this demo differs from the app</summary>
+    <ul class="pl-fineprint">
+      <li>The app plans moved objects one at a time in random order. This demo tries each order until every block has a route.</li>
+      <li>The planner tries one straight push per block, so many targets you pick have no route. The status says why, and Find a spot that works tries nearby targets, nearest first.</li>
+      <li>Try another layout picks from 26 board layouts that were checked offline. The planner still runs live on each one.</li>
+      <li>Playback uses the app preview speed of 18 cm/s. The robot itself seeks at up to 4 cm/s and pushes at about 2.8 cm/s, under a 7 cm/s cap.</li>
+      <li>Packet layout from <code>firmware/src/uart/PROTOCOL.md</code>: four sync bytes, a little endian count, then 9 bytes per command, framed as in <code>WebServer.ino</code>.</li>
+    </ul>
+    </details>
+    <noscript><p class="callout callout--note">The interactive planner needs JavaScript and a modern browser.</p></noscript>
+  </div>
+
+  <div class="pl-steps">
+    <div class="pl-steps__head" data-reveal>
+      <h3 class="pl-steps__title">What the planner does for each block</h3>
+      <div class="cluster pl-stats">
+        <span class="chip chip--mono"><strong>12,000</strong> grid cells, 1 cm each</span>
+        <span class="chip chip--mono"><strong>0.25 cm</strong> collision steps</span>
+        <span class="chip chip--mono"><strong>15.6 cm</strong> robot clearance radius</span>
+      </div>
+    </div>
+    <ol class="pl-steplist" data-reveal-stagger="70">
+      <li data-reveal><span class="pl-steplist__n">01</span><h4>Push line</h4><p>Draw a straight line from the block to its target. That line is the push.</p></li>
+      <li data-reveal><span class="pl-steplist__n">02</span><h4>Staging pose</h4><p>Put the robot right behind the block on that line, facing the target.</p></li>
+      <li data-reveal><span class="pl-steplist__n">03</span><h4>Back off</h4><p>Reverse away from the last block pushed until there is room to turn.</p></li>
+      <li data-reveal><span class="pl-steplist__n">04</span><h4>Approach</h4><p>Theta* searches a 1 cm grid and cuts corners when the line is clear, so routes are smooth lines instead of staircases.</p></li>
+      <li data-reveal><span class="pl-steplist__n">05</span><h4>Push</h4><p>Step forward a centimeter at a time. The robot and the block it carries must stay on the table and clear of everything else.</p></li>
+      <li data-reveal><span class="pl-steplist__n">06</span><h4>Thin it out</h4><p>Merge the push into straight targets no more than 5 cm apart.</p></li>
+      <li data-reveal><span class="pl-steplist__n">07</span><h4>Commands</h4><p>The staging point becomes CAPTURE. The drop point becomes RELEASE.</p></li>
+    </ol>
+  </div>
+</div>

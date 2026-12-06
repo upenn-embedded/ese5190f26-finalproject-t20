@@ -1,0 +1,69 @@
+{
+  "videos": [
+    {
+      "src": "assets/media/loop-push.mp4",
+      "full": "assets/media/loop-push-hd.mp4",
+      "poster": "assets/media/loop-push-poster.webp",
+      "alt": "Rendered loop of the closed robot on the desk mat. It follows a dashed blue route around a blue block, pushes the block along a straight pink line to a dashed green goal square, then drives back around and pushes it home.",
+      "caption": "Render of a route from the real app planner, sped up. Dashed approach, straight push, then the move undone so the loop repeats."
+    },
+    {
+      "src": "assets/media/loop-turn.mp4",
+      "full": "assets/media/loop-turn-hd.mp4",
+      "poster": "assets/media/loop-turn-poster.webp",
+      "alt": "Rendered 360 degree turntable of the closed robot: the white printed shell with the DESKDOZER lettering, the round cap, the grille, the wheel covers and the plow with its two sensor cans. The LCD in the shell window steps through the WAITING, SEEKING and PUSHING screens.",
+      "caption": "Turntable render. The LCD window steps through the three state screens from the firmware."
+    },
+    {
+      "src": "assets/media/loop-expl.mp4",
+      "full": "assets/media/loop-expl-hd.mp4",
+      "poster": "assets/media/loop-expl-poster.webp",
+      "alt": "Rendered loop: the white shell lifts off the robot, the open build underneath comes apart into its parts, then everything goes back together and the shell drops back on.",
+      "caption": "Render of the shell coming off and the build coming apart: LCD, 9 V battery, AA pack, boards, base plate, gear motors, wheels and plow."
+    }
+  ],
+  "stills": [
+    {
+      "src": "assets/media/render-hero.webp",
+      "alt": "Render of the closed robot from the front right, its angled plow against a blue block. The white printed shell shows the DESKDOZER lettering, the round cap, the grille and the LCD window with the PUSHING screen.",
+      "caption": "Render of the closed robot pushing a block.",
+      "src1200": "assets/media/render-hero-1200.webp"
+    },
+    {
+      "src": "assets/media/render-lcd.webp",
+      "alt": "Close render of the LCD window in the white shell. The WAITING screen is turned 180 degrees, as on the real robot, with the grille, the round cap and the raised DESKDOZER lettering behind it.",
+      "caption": "Render detail: the LCD window with the WAITING screen.",
+      "src1200": "assets/media/render-lcd-1200.webp"
+    },
+    {
+      "src": "assets/media/render-low.webp",
+      "alt": "Low render from the front of the closed robot: the flat plow with its angled wings, the two can sensor module in the middle of it, the white shell above and a wheel cover at the side.",
+      "caption": "Low front render. The sensor module is on the robot, but the final firmware does not read it.",
+      "src1200": "assets/media/render-low-1200.webp"
+    },
+    {
+      "src": "assets/media/render-exploded.webp",
+      "alt": "Exploded render: the white shell lifted high above the robot, and below it the LCD, the 9 V battery, the AA pack, the boards, the base plate with the breadboard, the gear motors, the wheels and the plow with its sensor module spread apart.",
+      "caption": "Exploded render. The shell lifts first, then the parts inside come apart.",
+      "src1200": "assets/media/render-exploded-1200.webp"
+    },
+    {
+      "src": "assets/media/render-rear.webp",
+      "alt": "Render of the open build from the front right, at the angle of the three quarter photo: the plow and its sensor cans at the front, the breadboard with the boards and a nest of jumper wires, the 9 V battery with the LCD on top, and a black maze tread wheel on a blue hub.",
+      "caption": "Render of the open build, matched to the three quarter photo.",
+      "src1200": "assets/media/render-rear-1200.webp"
+    },
+    {
+      "src": "assets/media/render-top.webp",
+      "alt": "Top down render of the 120 by 100 cm desk mat with blue tape on three corners and red on one, four blocks, the closed robot behind a blue block, a dashed blue approach route, a pink push line and a dashed green goal square.",
+      "caption": "Top view render with a planned route: approach, push line and goal.",
+      "src1200": "assets/media/render-top-1200.webp"
+    },
+    {
+      "src": "assets/media/render-wheel.webp",
+      "alt": "Close render of a drive wheel on the open build: black maze pattern tread on a blue hub, with the silver gear motor behind it under the white base plate.",
+      "caption": "Render of a drive wheel. The wheels are 6.5 cm across and 20 cm apart.",
+      "src1200": "assets/media/render-wheel-1200.webp"
+    }
+  ]
+}
