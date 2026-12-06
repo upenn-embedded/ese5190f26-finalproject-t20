@@ -1,0 +1,370 @@
+<div class="glow glow--green sys-glow" style="--glow-size: 760px; top: 14%; right: -18%; --glow-opacity: 0.18" aria-hidden="true"></div>
+<div class="glow glow--blue sys-glow" style="--glow-size: 620px; top: 62%; left: -16%; --glow-opacity: 0.14" aria-hidden="true"></div>
+
+<div class="container accent-green">
+  <header class="section-head">
+    <p class="eyebrow" data-reveal="fade"><span class="eyebrow__index">04</span> System</p>
+    <h2 id="system-title" class="section-title reveal-lines"><span class="line"><span>Phone to wheels</span></span> <span class="line"><span class="text-gradient">in two hops.</span></span></h2>
+    <p class="lead" data-reveal>The phone plans. The ESP32 relays. The AVR drives. Routes travel as JSON over Wi-Fi, then as a compact binary packet on a 115200 baud serial line. Pose comes back about five times a second, so a browser can watch the robot move.</p>
+  </header>
+
+</div>
+
+<div class="container container--wide">
+  <figure class="sys-diagram glass" data-reveal="fade" aria-labelledby="sys-diagram-cap">
+    <div class="sys-diagram__bar">
+      <div class="sys-diagram__title">
+        <span class="tag tag--sim">Simulation</span>
+        <span class="sys-diagram__status mono" data-sys-status>Firmware logic replaying a planned route</span>
+      </div>
+      <button type="button" class="btn btn--ghost btn--sm sys-play" data-sys-play data-state="playing" hidden>
+        <svg class="sys-play__icon sys-play__icon--pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.5v9M11 3.5v9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <svg class="sys-play__icon sys-play__icon--play" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.2v9.6L12.6 8Z" fill="currentColor"/></svg>
+        <span data-sys-play-label>Pause</span>
+      </button>
+    </div>
+
+    <div class="sys-board" data-sys-board>
+      <svg class="sys-wires" data-sys-wires aria-hidden="true"></svg>
+      <article class="sys-node" data-node="phone" style="grid-area: phone" aria-labelledby="sys-node-phone">
+          <div class="sys-node__head">
+            <span class="sys-node__icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5h8a1.5 1.5 0 0 1 1.5 1.5v16a1.5 1.5 0 0 1-1.5 1.5H8A1.5 1.5 0 0 1 6.5 20V4A1.5 1.5 0 0 1 8 2.5Z"/><path d="M10.5 18.5h3"/></svg></span>
+            <span class="sys-node__kicker">Plans</span>
+          </div>
+          <h3 class="sys-node__name" id="sys-node-phone">Phone app</h3>
+          <p class="sys-node__part">Expo and React Native</p>
+          <ul class="sys-node__facts"><li>Plans collision free routes</li><li>POST /commands as JSON</li><li>Up to 500 GO_TO commands</li></ul>
+          <p class="sys-node__live" data-live="phone" aria-hidden="true"><span class="sys-node__led"></span><span data-live-text>Route ready</span></p>
+        </article>
+        <article class="sys-node" data-node="esp" style="grid-area: esp" aria-labelledby="sys-node-esp">
+          <div class="sys-node__head">
+            <span class="sys-node__icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9.5a10 10 0 0 1 14 0"/><path d="M8 12.6a5.6 5.6 0 0 1 8 0"/><circle cx="12" cy="16" r="1.4"/></svg></span>
+            <span class="sys-node__kicker">Relays</span>
+          </div>
+          <h3 class="sys-node__name" id="sys-node-esp">ESP32-C3</h3>
+          <p class="sys-node__part">SparkFun Pro Micro</p>
+          <ul class="sys-node__facts"><li>HTTP server on port 80</li><li>Checks the JSON, writes binary</li><li>Serial1 on GPIO21 and GPIO20</li></ul>
+          <p class="sys-node__live" data-live="esp" aria-hidden="true"><span class="sys-node__led"></span><span data-live-text>Listening</span></p>
+        </article>
+        <article class="sys-node" data-node="avr" style="grid-area: avr" aria-labelledby="sys-node-avr">
+          <div class="sys-node__head">
+            <span class="sys-node__icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/><path d="M9.5 3v3.5M14.5 3v3.5M9.5 17.5V21M14.5 17.5V21M3 9.5h3.5M3 14.5h3.5M17.5 9.5H21M17.5 14.5H21"/></svg></span>
+            <span class="sys-node__kicker">Drives</span>
+          </div>
+          <h3 class="sys-node__name" id="sys-node-avr">AVR128DB48</h3>
+          <p class="sys-node__part">Curiosity Nano, 4 MHz</p>
+          <ul class="sys-node__facts"><li>100 Hz loop on TCB0</li><li>USART2 on PF4 and PF5</li><li>Stores up to 500 commands</li></ul>
+          <p class="sys-node__live" data-live="avr" aria-hidden="true"><span class="sys-node__led"></span><span data-live-text>WAITING</span></p>
+        </article>
+        <article class="sys-node" data-node="drv" style="grid-area: drv" aria-labelledby="sys-node-drv">
+          <div class="sys-node__head">
+            <span class="sys-node__icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h4l2-5 4 10 2-5h4"/></svg></span>
+            <span class="sys-node__kicker">Powers</span>
+          </div>
+          <h3 class="sys-node__name" id="sys-node-drv">TB6612</h3>
+          <p class="sys-node__part">Dual H bridge</p>
+          <ul class="sys-node__facts"><li>PWM on PB2 and PB3</li><li>15.6 kHz from TCA1</li><li>Direction on PC0 to PC3</li></ul>
+          <p class="sys-node__live" data-live="drv" aria-hidden="true"><span class="sys-node__led"></span><span data-live-text>Duty 0 / 0</span></p>
+        </article>
+        <article class="sys-node" data-node="mot" style="grid-area: mot" aria-labelledby="sys-node-mot">
+          <div class="sys-node__head">
+            <span class="sys-node__icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2"/><path d="M12 4.5v3.5M12 16v3.5M4.5 12H8M16 12h3.5"/></svg></span>
+            <span class="sys-node__kicker">Moves</span>
+          </div>
+          <h3 class="sys-node__name" id="sys-node-mot">Gear motors</h3>
+          <p class="sys-node__part">Two, with Hall encoders</p>
+          <ul class="sys-node__facts"><li>6.5 cm wheels, 20 cm apart</li><li>1220 counts per wheel turn</li><li>Edges on PA2 and PD0</li></ul>
+          <p class="sys-node__live" data-live="mot" aria-hidden="true"><span class="sys-node__led"></span><span data-live-text>0 / 0 counts</span></p>
+        </article>
+        <article class="sys-node" data-node="web" style="grid-area: web" aria-labelledby="sys-node-web">
+          <div class="sys-node__head">
+            <span class="sys-node__icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M3 8.5h18"/><path d="M7 15.5l3-3 2.5 2 4.5-4"/></svg></span>
+            <span class="sys-node__kicker">Watches</span>
+          </div>
+          <h3 class="sys-node__name" id="sys-node-web">Dashboard</h3>
+          <p class="sys-node__part">Any browser, /dashboard</p>
+          <ul class="sys-node__facts"><li>GET /pose every 100 ms</li><li>Stale after 1 s of silence</li><li>Trail and error charts</li></ul>
+          <p class="sys-node__live" data-live="web" aria-hidden="true"><span class="sys-node__led"></span><span data-live-text>No pose yet</span></p>
+        </article>
+        <article class="sys-node" data-node="lcd" style="grid-area: lcd" aria-labelledby="sys-node-lcd">
+          <div class="sys-node__head">
+            <span class="sys-node__icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="12" height="18" rx="1.5"/><rect x="8.5" y="5.5" width="7" height="10" rx="0.5"/></svg></span>
+            <span class="sys-node__kicker">Shows</span>
+          </div>
+          <h3 class="sys-node__name" id="sys-node-lcd">ST7735R LCD</h3>
+          <p class="sys-node__part">128 × 160, RGB565</p>
+          <ul class="sys-node__facts"><li>SPI0 from the AVR</li><li>Redraws on state change</li><li>A hero for every state</li></ul>
+          <p class="sys-node__live" data-live="lcd" aria-hidden="true"><span class="sys-node__led"></span><span data-live-text>Bubbles</span></p>
+        </article>
+      <div class="sys-key" style="grid-area: key" aria-hidden="true">
+        <p class="sys-key__title">Wires</p>
+        <p><span class="sys-key__line sys-key__line--route"></span>Route and screen</p>
+        <p><span class="sys-key__line sys-key__line--pose"></span>Pose and encoders</p>
+        <p><span class="sys-key__line sys-key__line--drive"></span>Drive and polling</p>
+      </div>
+      <div class="sys-console" style="grid-area: con">
+        <p class="sys-console__title"><span>What the ESP32 decodes</span><span class="sys-console__ok mono" data-sys-ok>XOR ok</span></p>
+        <ol class="sys-console__lines mono" data-sys-console aria-hidden="true">
+          <li>#00092  x 56.07  y 41.90  hdg 0.762  g5  PUSHING</li>
+        </ol>
+      </div>
+      <div class="sys-labels" aria-hidden="true"><span class="sys-wire-label sys-wire-label--route" data-label="wifi">Wi-Fi</span><span class="sys-wire-label sys-wire-label--route" data-label="uart-tx">UART</span><span class="sys-wire-label sys-wire-label--pose" data-label="uart-rx">Pose</span><span class="sys-wire-label sys-wire-label--drive" data-label="poll" data-compact="GET">GET /pose</span><span class="sys-wire-label sys-wire-label--drive" data-label="pwm">PWM</span><span class="sys-wire-label sys-wire-label--drive" data-label="power">Motor</span><span class="sys-wire-label sys-wire-label--pose" data-label="enc">Encoders</span><span class="sys-wire-label sys-wire-label--route" data-label="spi">SPI</span></div>
+    </div>
+    <figcaption id="sys-diagram-cap" class="caption sys-diagram__cap">The phone app sends a route over Wi-Fi to the ESP32-C3, which forwards it over UART to the AVR128DB48. The AVR drives the TB6612 and both gear motors, counts encoder edges, redraws the LCD when its state changes, and sends its pose back to the ESP32 for the browser dashboard. Pulses replay the real firmware logic on a planned route.</figcaption>
+  </figure>
+</div>
+
+<div class="container">
+  <details class="fold sys-fold">
+    <summary>Every link, with its protocol and rate</summary>
+  <ol class="sys-links" data-reveal-stagger="40" aria-label="Every link in the system">
+        <li class="sys-link" data-link="wifi" tabindex="0">
+          <span class="sys-link__key sys-link__key--route" aria-hidden="true"></span>
+          <span class="sys-link__short">Wi-Fi</span>
+          <span class="sys-link__path">Phone app <span aria-hidden="true">→</span><span class="visually-hidden">to</span> ESP32-C3</span>
+          <span class="sys-link__proto">HTTP POST /commands, JSON</span>
+          <span class="sys-link__rate">On Send, 15 s timeout</span>
+        </li>
+        <li class="sys-link" data-link="uart-tx" tabindex="-1">
+          <span class="sys-link__key sys-link__key--route" aria-hidden="true"></span>
+          <span class="sys-link__short">UART</span>
+          <span class="sys-link__path">ESP32-C3 <span aria-hidden="true">→</span><span class="visually-hidden">to</span> AVR128DB48</span>
+          <span class="sys-link__proto">115200 baud 8N1, GPIO21 to PF5</span>
+          <span class="sys-link__rate">One packet per route, 6 + 9n bytes</span>
+        </li>
+        <li class="sys-link" data-link="uart-rx" tabindex="-1">
+          <span class="sys-link__key sys-link__key--pose" aria-hidden="true"></span>
+          <span class="sys-link__short">Pose</span>
+          <span class="sys-link__path">AVR128DB48 <span aria-hidden="true">→</span><span class="visually-hidden">to</span> ESP32-C3</span>
+          <span class="sys-link__proto">115200 baud 8N1, PF4 to GPIO20</span>
+          <span class="sys-link__rate">34 bytes, about 5 times a second</span>
+        </li>
+        <li class="sys-link" data-link="poll" tabindex="-1">
+          <span class="sys-link__key sys-link__key--drive" aria-hidden="true"></span>
+          <span class="sys-link__short">GET /pose</span>
+          <span class="sys-link__path">Browser <span aria-hidden="true">→</span><span class="visually-hidden">to</span> ESP32-C3</span>
+          <span class="sys-link__proto">HTTP GET /pose, JSON</span>
+          <span class="sys-link__rate">Every 100 ms</span>
+        </li>
+        <li class="sys-link" data-link="pwm" tabindex="-1">
+          <span class="sys-link__key sys-link__key--drive" aria-hidden="true"></span>
+          <span class="sys-link__short">PWM</span>
+          <span class="sys-link__path">AVR128DB48 <span aria-hidden="true">→</span><span class="visually-hidden">to</span> TB6612</span>
+          <span class="sys-link__proto">2 PWM and 4 direction pins</span>
+          <span class="sys-link__rate">15.6 kHz, duty updated 100 times a second</span>
+        </li>
+        <li class="sys-link" data-link="power" tabindex="-1">
+          <span class="sys-link__key sys-link__key--drive" aria-hidden="true"></span>
+          <span class="sys-link__short">Motor</span>
+          <span class="sys-link__path">TB6612 <span aria-hidden="true">→</span><span class="visually-hidden">to</span> Gear motors</span>
+          <span class="sys-link__proto">H bridge outputs from the motor battery</span>
+          <span class="sys-link__rate">Follows the PWM duty</span>
+        </li>
+        <li class="sys-link" data-link="enc" tabindex="-1">
+          <span class="sys-link__key sys-link__key--pose" aria-hidden="true"></span>
+          <span class="sys-link__short">Encoders</span>
+          <span class="sys-link__path">Encoders <span aria-hidden="true">→</span><span class="visually-hidden">to</span> AVR128DB48</span>
+          <span class="sys-link__proto">Interrupt on both edges of channel A</span>
+          <span class="sys-link__rate">1220 counts per wheel turn</span>
+        </li>
+        <li class="sys-link" data-link="spi" tabindex="-1">
+          <span class="sys-link__key sys-link__key--route" aria-hidden="true"></span>
+          <span class="sys-link__short">SPI</span>
+          <span class="sys-link__path">AVR128DB48 <span aria-hidden="true">→</span><span class="visually-hidden">to</span> LCD</span>
+          <span class="sys-link__proto">SPI0, full screen RGB565 from flash</span>
+          <span class="sys-link__rate">Only when the state changes</span>
+        </li>
+  </ol>
+  </details>
+
+  <div class="sys-wire">
+    <header class="sys-wire__head">
+      <h3 class="sys-wire__title" data-reveal>On the wire</h3>
+      <p class="sys-wire__lead" data-reveal>Two binary packets cross the UART. Every byte below comes from the firmware's own layout.</p>
+    </header>
+
+    <div class="sys-pkts">
+      <article class="pkt glass panel" data-pkt="route" data-reveal aria-labelledby="pkt-route-title">
+        <header class="pkt__head">
+          <div>
+            <p class="pkt__dir mono">ESP32 <span aria-hidden="true">→</span><span class="visually-hidden">to</span> AVR</p>
+            <h4 class="pkt__title" id="pkt-route-title">Route upload</h4>
+          </div>
+          <p class="pkt__size"><span class="pkt__size-num">6 + 9n</span><span class="pkt__size-unit">bytes</span></p>
+        </header>
+        <p class="pkt__intro"><code>GET /pid-test</code> writes exactly these 24 bytes: go to (83, 35) cm, then to (83, 73) cm. The app sends the same kind of list as JSON to <code>POST /commands</code>, and the ESP32 packs it like this.</p>
+        <div class="pkt__strip" role="img" aria-label="Route packet from GET /pid-test: sync A5 5A C3 3D, count 2, x 83.0 cm, y 35.0 cm, event NONE, x 83.0 cm, y 73.0 cm, event NONE">
+        <div class="pkt__row" style="--cols: 15">
+          <div class="pkt__ruler" aria-hidden="true"><span class="pkt__off" style="grid-column: 1">0</span><span class="pkt__off" style="grid-column: 5">4</span><span class="pkt__off" style="grid-column: 7">6</span><span class="pkt__off" style="grid-column: 11">10</span><span class="pkt__off" style="grid-column: 15">14</span></div>
+          <div class="pkt__cells"><span class="pkt__byte byte--sync" data-field="sync" data-i="0" style="grid-column: 1">A5</span><span class="pkt__byte byte--sync" data-field="sync" data-i="1" style="grid-column: 2">5A</span><span class="pkt__byte byte--sync" data-field="sync" data-i="2" style="grid-column: 3">C3</span><span class="pkt__byte byte--sync" data-field="sync" data-i="3" style="grid-column: 4">3D</span><span class="pkt__byte byte--len" data-field="count" data-i="4" style="grid-column: 5">02</span><span class="pkt__byte byte--len" data-field="count" data-i="5" style="grid-column: 6">00</span><span class="pkt__byte byte--data" data-field="x" data-i="6" style="grid-column: 7">00</span><span class="pkt__byte byte--data" data-field="x" data-i="7" style="grid-column: 8">00</span><span class="pkt__byte byte--data" data-field="x" data-i="8" style="grid-column: 9">A6</span><span class="pkt__byte byte--data" data-field="x" data-i="9" style="grid-column: 10">42</span><span class="pkt__byte byte--data" data-field="y" data-i="10" style="grid-column: 11">00</span><span class="pkt__byte byte--data" data-field="y" data-i="11" style="grid-column: 12">00</span><span class="pkt__byte byte--data" data-field="y" data-i="12" style="grid-column: 13">0C</span><span class="pkt__byte byte--data" data-field="y" data-i="13" style="grid-column: 14">42</span><span class="pkt__byte byte--event" data-field="ev" data-i="14" style="grid-column: 15">00</span></div>
+          <div class="pkt__labels" aria-hidden="true"><span class="pkt__field pkt__field--sync" data-field="sync" style="grid-column: 1 / span 4"><span class="pkt__flabel">sync</span></span><span class="pkt__field pkt__field--len" data-field="count" style="grid-column: 5 / span 2"><span class="pkt__flabel">count</span></span><span class="pkt__field pkt__field--data" data-field="x" style="grid-column: 7 / span 4"><span class="pkt__flabel">x</span></span><span class="pkt__field pkt__field--data" data-field="y" style="grid-column: 11 / span 4"><span class="pkt__flabel">y</span></span><span class="pkt__field pkt__field--event" data-field="ev" style="grid-column: 15 / span 1"><span class="pkt__flabel">event</span></span></div>
+        </div>
+        <div class="pkt__row" style="--cols: 15">
+          <div class="pkt__ruler" aria-hidden="true"><span class="pkt__off" style="grid-column: 7">15</span><span class="pkt__off" style="grid-column: 11">19</span><span class="pkt__off" style="grid-column: 15">23</span></div>
+          <div class="pkt__cells"><span class="pkt__byte byte--data" data-field="x" data-i="15" style="grid-column: 7">00</span><span class="pkt__byte byte--data" data-field="x" data-i="16" style="grid-column: 8">00</span><span class="pkt__byte byte--data" data-field="x" data-i="17" style="grid-column: 9">A6</span><span class="pkt__byte byte--data" data-field="x" data-i="18" style="grid-column: 10">42</span><span class="pkt__byte byte--data" data-field="y" data-i="19" style="grid-column: 11">00</span><span class="pkt__byte byte--data" data-field="y" data-i="20" style="grid-column: 12">00</span><span class="pkt__byte byte--data" data-field="y" data-i="21" style="grid-column: 13">92</span><span class="pkt__byte byte--data" data-field="y" data-i="22" style="grid-column: 14">42</span><span class="pkt__byte byte--event" data-field="ev" data-i="23" style="grid-column: 15">00</span></div>
+          <div class="pkt__labels" aria-hidden="true"><span class="pkt__field pkt__field--data" data-field="x" style="grid-column: 7 / span 4"><span class="pkt__flabel">x</span></span><span class="pkt__field pkt__field--data" data-field="y" style="grid-column: 11 / span 4"><span class="pkt__flabel">y</span></span><span class="pkt__field pkt__field--event" data-field="ev" style="grid-column: 15 / span 1"><span class="pkt__flabel">event</span></span></div>
+        </div>
+      </div>
+      <p class="pkt__detail" aria-live="polite">Hover or tap a field to see what it carries. With a keyboard, Tab to the list and use the arrow keys.</p>
+      <details class="fold pkt__fold" data-fold="mobile">
+        <summary>All 5 route fields, byte by byte</summary>
+        <ol class="pkt__legend" aria-label="Route upload fields">
+          <li class="pkt__item" data-field="sync" tabindex="0">
+            <span class="pkt__swatch byte--sync" aria-hidden="true"></span>
+            <span class="pkt__name">sync</span>
+            <span class="pkt__val mono" data-val="sync">A5 5A C3 3D</span>
+            <span class="pkt__type mono">0..3 · 4 bytes</span>
+            <span class="pkt__desc">Start of a route. The AVR hunts for these four bytes one at a time, so noise on the line is skipped.</span>
+          </li>
+          <li class="pkt__item" data-field="count" tabindex="-1">
+            <span class="pkt__swatch byte--len" aria-hidden="true"></span>
+            <span class="pkt__name">count</span>
+            <span class="pkt__val mono" data-val="count">2</span>
+            <span class="pkt__type mono">4..5 · uint16 LE</span>
+            <span class="pkt__desc">Number of GO_TO commands that follow. At most 500.</span>
+          </li>
+          <li class="pkt__item" data-field="x" tabindex="-1">
+            <span class="pkt__swatch byte--data" aria-hidden="true"></span>
+            <span class="pkt__name">x</span>
+            <span class="pkt__val mono" data-val="x">83.0, 83.0 cm</span>
+            <span class="pkt__type mono">6..9 + 9i · float32 LE</span>
+            <span class="pkt__desc">Target X for the robot center, in cm on the 120 by 100 cm board.</span>
+          </li>
+          <li class="pkt__item" data-field="y" tabindex="-1">
+            <span class="pkt__swatch byte--data" aria-hidden="true"></span>
+            <span class="pkt__name">y</span>
+            <span class="pkt__val mono" data-val="y">35.0, 73.0 cm</span>
+            <span class="pkt__type mono">10..13 + 9i · float32 LE</span>
+            <span class="pkt__desc">Target Y for the robot center, in cm. Y points down the board.</span>
+          </li>
+          <li class="pkt__item" data-field="ev" tabindex="-1">
+            <span class="pkt__swatch byte--event" aria-hidden="true"></span>
+            <span class="pkt__name">event</span>
+            <span class="pkt__val mono" data-val="ev">NONE, NONE</span>
+            <span class="pkt__type mono">14 + 9i · uint8</span>
+            <span class="pkt__desc">Event at this target. 0 none, 1 capture (start pushing), 2 release (stop pushing).</span>
+          </li>
+      </ol>
+      </details>
+        <p class="pkt__foot">A full 500 command route is 4506 bytes, about 0.39 s on the wire. The AVR reads every byte and keeps the route only if the count is at most 500, every coordinate is finite and every event is 0 to 2.</p>
+      </article>
+
+      <article class="pkt glass panel" data-pkt="pose" data-reveal style="--reveal-delay: 120ms" aria-labelledby="pkt-pose-title">
+        <header class="pkt__head">
+          <div>
+            <p class="pkt__dir mono">AVR <span aria-hidden="true">→</span><span class="visually-hidden">to</span> ESP32</p>
+            <h4 class="pkt__title" id="pkt-pose-title">Pose telemetry</h4>
+          </div>
+          <p class="pkt__size"><span class="pkt__size-num">34</span><span class="pkt__size-unit">bytes</span></p>
+        </header>
+        <p class="pkt__intro">Version 2 of the pose packet, sent about five times a second while the robot drives. <span class="pkt__live is-reserved" data-pkt-live><span class="tag tag--sim">Simulation</span> These bytes update at the real 5 Hz rate.</span></p>
+        <div class="pkt__strip" role="img" aria-label="Pose packet: sync D6 6D 54 02, seq 92, x 56.07 cm, y 41.90 cm, hdg 0.762 rad, goal # 5, goal x 58.06 cm, goal y 43.38 cm, travel 0.640 rad, op PUSHING, xor 8F">
+        <div class="pkt__row" style="--cols: 14">
+          <div class="pkt__ruler" aria-hidden="true"><span class="pkt__off" style="grid-column: 1">0</span><span class="pkt__off" style="grid-column: 5">4</span><span class="pkt__off" style="grid-column: 7">6</span></div>
+          <div class="pkt__cells"><span class="pkt__byte byte--sync" data-field="sync" data-i="0" style="grid-column: 1">D6</span><span class="pkt__byte byte--sync" data-field="sync" data-i="1" style="grid-column: 2">6D</span><span class="pkt__byte byte--sync" data-field="sync" data-i="2" style="grid-column: 3">54</span><span class="pkt__byte byte--sync" data-field="sync" data-i="3" style="grid-column: 4">02</span><span class="pkt__byte byte--len" data-field="seq" data-i="4" style="grid-column: 5">5C</span><span class="pkt__byte byte--len" data-field="seq" data-i="5" style="grid-column: 6">00</span><span class="pkt__byte byte--data" data-field="x" data-i="6" style="grid-column: 7">AD</span><span class="pkt__byte byte--data" data-field="x" data-i="7" style="grid-column: 8">4C</span><span class="pkt__byte byte--data" data-field="x" data-i="8" style="grid-column: 9">60</span><span class="pkt__byte byte--data" data-field="x" data-i="9" style="grid-column: 10">42</span></div>
+          <div class="pkt__labels" aria-hidden="true"><span class="pkt__field pkt__field--sync" data-field="sync" style="grid-column: 1 / span 4"><span class="pkt__flabel">sync</span></span><span class="pkt__field pkt__field--len" data-field="seq" style="grid-column: 5 / span 2"><span class="pkt__flabel">seq</span></span><span class="pkt__field pkt__field--data" data-field="x" style="grid-column: 7 / span 4"><span class="pkt__flabel">x</span></span></div>
+        </div>
+        <div class="pkt__row" style="--cols: 14">
+          <div class="pkt__ruler" aria-hidden="true"><span class="pkt__off" style="grid-column: 1">10</span><span class="pkt__off" style="grid-column: 5">14</span><span class="pkt__off" style="grid-column: 9">18</span></div>
+          <div class="pkt__cells"><span class="pkt__byte byte--data" data-field="y" data-i="10" style="grid-column: 1">82</span><span class="pkt__byte byte--data" data-field="y" data-i="11" style="grid-column: 2">9B</span><span class="pkt__byte byte--data" data-field="y" data-i="12" style="grid-column: 3">27</span><span class="pkt__byte byte--data" data-field="y" data-i="13" style="grid-column: 4">42</span><span class="pkt__byte byte--data" data-field="h" data-i="14" style="grid-column: 5">D1</span><span class="pkt__byte byte--data" data-field="h" data-i="15" style="grid-column: 6">2D</span><span class="pkt__byte byte--data" data-field="h" data-i="16" style="grid-column: 7">43</span><span class="pkt__byte byte--data" data-field="h" data-i="17" style="grid-column: 8">3F</span><span class="pkt__byte byte--len" data-field="gi" data-i="18" style="grid-column: 9">05</span><span class="pkt__byte byte--len" data-field="gi" data-i="19" style="grid-column: 10">00</span></div>
+          <div class="pkt__labels" aria-hidden="true"><span class="pkt__field pkt__field--data" data-field="y" style="grid-column: 1 / span 4"><span class="pkt__flabel">y</span></span><span class="pkt__field pkt__field--data" data-field="h" style="grid-column: 5 / span 4"><span class="pkt__flabel">hdg</span></span><span class="pkt__field pkt__field--len" data-field="gi" style="grid-column: 9 / span 2"><span class="pkt__flabel">goal #</span></span></div>
+        </div>
+        <div class="pkt__row" style="--cols: 14">
+          <div class="pkt__ruler" aria-hidden="true"><span class="pkt__off" style="grid-column: 1">20</span><span class="pkt__off" style="grid-column: 5">24</span><span class="pkt__off" style="grid-column: 9">28</span><span class="pkt__off" style="grid-column: 13">32</span><span class="pkt__off" style="grid-column: 14">33</span></div>
+          <div class="pkt__cells"><span class="pkt__byte byte--event" data-field="gx" data-i="20" style="grid-column: 1">71</span><span class="pkt__byte byte--event" data-field="gx" data-i="21" style="grid-column: 2">3D</span><span class="pkt__byte byte--event" data-field="gx" data-i="22" style="grid-column: 3">68</span><span class="pkt__byte byte--event" data-field="gx" data-i="23" style="grid-column: 4">42</span><span class="pkt__byte byte--event" data-field="gy" data-i="24" style="grid-column: 5">1F</span><span class="pkt__byte byte--event" data-field="gy" data-i="25" style="grid-column: 6">85</span><span class="pkt__byte byte--event" data-field="gy" data-i="26" style="grid-column: 7">2D</span><span class="pkt__byte byte--event" data-field="gy" data-i="27" style="grid-column: 8">42</span><span class="pkt__byte byte--event" data-field="gh" data-i="28" style="grid-column: 9">BD</span><span class="pkt__byte byte--event" data-field="gh" data-i="29" style="grid-column: 10">D9</span><span class="pkt__byte byte--event" data-field="gh" data-i="30" style="grid-column: 11">23</span><span class="pkt__byte byte--event" data-field="gh" data-i="31" style="grid-column: 12">3F</span><span class="pkt__byte byte--sync" data-field="op" data-i="32" style="grid-column: 13">02</span><span class="pkt__byte byte--check" data-field="ck" data-i="33" style="grid-column: 14">8F</span></div>
+          <div class="pkt__labels" aria-hidden="true"><span class="pkt__field pkt__field--event" data-field="gx" style="grid-column: 1 / span 4"><span class="pkt__flabel">goal x</span></span><span class="pkt__field pkt__field--event" data-field="gy" style="grid-column: 5 / span 4"><span class="pkt__flabel">goal y</span></span><span class="pkt__field pkt__field--event" data-field="gh" style="grid-column: 9 / span 4"><span class="pkt__flabel">travel</span></span><span class="pkt__field pkt__field--sync" data-field="op" style="grid-column: 13 / span 1"><span class="pkt__flabel">op</span></span><span class="pkt__field pkt__field--check" data-field="ck" style="grid-column: 14 / span 1"><span class="pkt__flabel">xor</span></span></div>
+        </div>
+      </div>
+      <p class="pkt__detail" aria-live="polite">Hover or tap a field to see what it carries. With a keyboard, Tab to the list and use the arrow keys.</p>
+      <details class="fold pkt__fold" data-fold="mobile">
+        <summary>All 11 pose fields, byte by byte</summary>
+        <ol class="pkt__legend" aria-label="Pose telemetry fields">
+          <li class="pkt__item" data-field="sync" tabindex="0">
+            <span class="pkt__swatch byte--sync" aria-hidden="true"></span>
+            <span class="pkt__name">sync</span>
+            <span class="pkt__val mono" data-val="sync">D6 6D 54 02</span>
+            <span class="pkt__type mono">0..3 · 4 bytes</span>
+            <span class="pkt__desc">Start of a pose packet. The last byte is the version, 02.</span>
+          </li>
+          <li class="pkt__item" data-field="seq" tabindex="-1">
+            <span class="pkt__swatch byte--len" aria-hidden="true"></span>
+            <span class="pkt__name">seq</span>
+            <span class="pkt__val mono" data-val="seq">92</span>
+            <span class="pkt__type mono">4..5 · uint16 LE</span>
+            <span class="pkt__desc">Sequence number. Counts up with every packet and wraps after 65535.</span>
+          </li>
+          <li class="pkt__item" data-field="x" tabindex="-1">
+            <span class="pkt__swatch byte--data" aria-hidden="true"></span>
+            <span class="pkt__name">x</span>
+            <span class="pkt__val mono" data-val="x">56.07 cm</span>
+            <span class="pkt__type mono">6..9 · float32 LE</span>
+            <span class="pkt__desc">Estimated X of the robot center from encoder odometry.</span>
+          </li>
+          <li class="pkt__item" data-field="y" tabindex="-1">
+            <span class="pkt__swatch byte--data" aria-hidden="true"></span>
+            <span class="pkt__name">y</span>
+            <span class="pkt__val mono" data-val="y">41.90 cm</span>
+            <span class="pkt__type mono">10..13 · float32 LE</span>
+            <span class="pkt__desc">Estimated Y of the robot center.</span>
+          </li>
+          <li class="pkt__item" data-field="h" tabindex="-1">
+            <span class="pkt__swatch byte--data" aria-hidden="true"></span>
+            <span class="pkt__name">hdg</span>
+            <span class="pkt__val mono" data-val="h">0.762 rad</span>
+            <span class="pkt__type mono">14..17 · float32 LE</span>
+            <span class="pkt__desc">Estimated heading. 0 faces +X and positive turns clockwise on the board.</span>
+          </li>
+          <li class="pkt__item" data-field="gi" tabindex="-1">
+            <span class="pkt__swatch byte--len" aria-hidden="true"></span>
+            <span class="pkt__name">goal #</span>
+            <span class="pkt__val mono" data-val="gi">5</span>
+            <span class="pkt__type mono">18..19 · uint16 LE</span>
+            <span class="pkt__desc">Index of the active GO_TO command. 65535 means no active goal.</span>
+          </li>
+          <li class="pkt__item" data-field="gx" tabindex="-1">
+            <span class="pkt__swatch byte--event" aria-hidden="true"></span>
+            <span class="pkt__name">goal x</span>
+            <span class="pkt__val mono" data-val="gx">58.06 cm</span>
+            <span class="pkt__type mono">20..23 · float32 LE</span>
+            <span class="pkt__desc">Active goal X.</span>
+          </li>
+          <li class="pkt__item" data-field="gy" tabindex="-1">
+            <span class="pkt__swatch byte--event" aria-hidden="true"></span>
+            <span class="pkt__name">goal y</span>
+            <span class="pkt__val mono" data-val="gy">43.38 cm</span>
+            <span class="pkt__type mono">24..27 · float32 LE</span>
+            <span class="pkt__desc">Active goal Y.</span>
+          </li>
+          <li class="pkt__item" data-field="gh" tabindex="-1">
+            <span class="pkt__swatch byte--event" aria-hidden="true"></span>
+            <span class="pkt__name">travel</span>
+            <span class="pkt__val mono" data-val="gh">0.640 rad</span>
+            <span class="pkt__type mono">28..31 · float32 LE</span>
+            <span class="pkt__desc">Travel heading the robot is steering toward. Zero with no goal.</span>
+          </li>
+          <li class="pkt__item" data-field="op" tabindex="-1">
+            <span class="pkt__swatch byte--sync" aria-hidden="true"></span>
+            <span class="pkt__name">op</span>
+            <span class="pkt__val mono" data-val="op">PUSHING</span>
+            <span class="pkt__type mono">32 · uint8</span>
+            <span class="pkt__desc">Robot state. 0 waiting, 1 seeking, 2 pushing.</span>
+          </li>
+          <li class="pkt__item" data-field="ck" tabindex="-1">
+            <span class="pkt__swatch byte--check" aria-hidden="true"></span>
+            <span class="pkt__name">xor</span>
+            <span class="pkt__val mono" data-val="ck">8F</span>
+            <span class="pkt__type mono">33 · uint8</span>
+            <span class="pkt__desc">XOR of the 29 bytes from seq through op. The ESP32 drops any packet where it does not match.</span>
+          </li>
+      </ol>
+      </details>
+        <p class="pkt__foot">The ESP32 drops packets with a bad checksum, a number that is not finite, a state above 2 or an active goal index of 500 or more (65535 means no goal), then serves the latest one at <code>GET /pose</code>.</p>
+      </article>
+    </div>
+
+    <div class="callout callout--note sys-note" data-reveal>
+      <svg class="callout__icon" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5M10 6.2v.1"/></svg>
+      <p><strong>Honest note.</strong> The route upload has no checksum and no reply from the robot yet. A successful HTTP response means the ESP32 finished writing the packet, not that the robot accepted it. Only the pose packet back is checked.</p>
+    </div>
+  </div>
+</div>

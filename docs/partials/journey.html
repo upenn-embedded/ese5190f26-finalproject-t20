@@ -1,0 +1,256 @@
+<div class="container accent-green journey">
+  <header class="section-head">
+    <p class="eyebrow" data-reveal="fade"><span class="eyebrow__index">07</span> Journey</p>
+    <h2 id="journey-title" class="section-title reveal-lines"><span class="line"><span>Forty days,</span></span><span class="line"><span class="text-gradient">one desk.</span></span></h2>
+    <p class="lead" data-reveal>From the proposal on October 25 to the final build on December 4. What we planned, what we built, and what is still ahead.</p>
+  </header>
+
+  <div class="jr-timeline-wrap">
+    <div class="jr-rail" aria-hidden="true"><span class="jr-rail__fill"></span></div>
+    <ol class="jr-timeline" role="list">
+      <li class="jr-item jr-item--major" data-c="pink" data-reveal>
+        <time class="jr-date mono" datetime="2026-10-25">Oct 25</time>
+        <span class="jr-node" aria-hidden="true"></span>
+        <div class="jr-body jr-card">
+          <div class="jr-card__head">
+            <p class="jr-kicker mono">The plan</p>
+            <h3 class="jr-title">Proposal</h3>
+          </div>
+          <div class="jr-card__main">
+            <p class="jr-text">A phone photo becomes a list of pushes. The plan put encoders, a gyro, IR, a force sensor and cliff sensors on one AVR128DB48.</p>
+            <ul class="jr-chips cluster" role="list"><li class="chip chip--mono">AVR128DB48</li><li class="chip chip--mono">ESP32-C3 relay</li><li class="chip chip--mono">5 sensor types</li></ul>
+          </div>
+        </div>
+      </li>
+      <li class="jr-item jr-item--minor" data-reveal>
+        <time class="jr-date mono" datetime="2026-11-10">Nov 10</time>
+        <span class="jr-node" aria-hidden="true"></span>
+        <div class="jr-body"><p><strong>First app.</strong> Take a photo of the table and drag objects to new places.</p></div>
+      </li>
+      <li class="jr-item jr-item--major" data-c="pink" data-reveal>
+        <time class="jr-date mono" datetime="2026-11-13">Nov 13</time>
+        <span class="jr-node" aria-hidden="true"></span>
+        <div class="jr-body jr-card">
+          <div class="jr-card__head">
+            <p class="jr-kicker mono">Drivers</p>
+            <h3 class="jr-title">Sprint 1</h3>
+          </div>
+          <div class="jr-card__main">
+            <p class="jr-text">Register level drivers, a 100 Hz control tick, PWM and encoder decoding on the AVR. The app takes a photo, finds objects and lets you drag them.</p>
+            <ul class="jr-chips cluster" role="list"><li class="chip chip--mono">100 Hz tick</li><li class="chip chip--mono">host tests</li></ul>
+          </div>
+        </div>
+      </li>
+      <li class="jr-item jr-item--major" data-c="blue" data-reveal>
+        <time class="jr-date mono" datetime="2026-11-20">Nov 20</time>
+        <span class="jr-node" aria-hidden="true"></span>
+        <div class="jr-body jr-card">
+          <div class="jr-card__head">
+            <p class="jr-kicker mono">Bench</p>
+            <h3 class="jr-title">Sprint 2</h3>
+          </div>
+          <div class="jr-card__main">
+            <p class="jr-text">Odometry and a planner run in a laptop test harness. Cliff sensors, the gyro and the force sensor are wired on the bench, and the ESP32 talks to the Nano.</p>
+            <ul class="jr-chips cluster" role="list"><li class="chip chip--mono">ESP32 to Nano link</li><li class="chip chip--mono">board coordinates</li></ul>
+          </div>
+        </div>
+      </li>
+      <li class="jr-item jr-item--minor" data-reveal>
+        <time class="jr-date mono" datetime="2026-11-24">Nov 24</time>
+        <span class="jr-node" aria-hidden="true"></span>
+        <div class="jr-body"><p><strong>Planning moves to the phone.</strong> Route planning leaves the AVR for the app. Motor driver firmware lands.</p></div>
+      </li>
+      <li class="jr-item jr-item--major" data-c="blue" data-reveal>
+        <time class="jr-date mono" datetime="2026-11-25">Nov 25</time>
+        <span class="jr-node" aria-hidden="true"></span>
+        <div class="jr-body jr-card">
+          <div class="jr-card__head">
+            <p class="jr-kicker mono">First drive</p>
+            <h3 class="jr-title">MVP demo</h3>
+          </div>
+          <div class="jr-card__main">
+            <p class="jr-text">Photo to SAM 3 outlines to a Theta* route, sent over Wi-Fi through the ESP32 to the Nano. The robot drove a path. The blade was not printed in time, so no push was shown.</p>
+            <a class="jr-link" href="#hardware" data-jump-target="#hardware .hw-photo">See the MVP robot <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+          </div>
+        </div>
+      </li>
+      <li class="jr-item jr-item--minor" data-reveal>
+        <time class="jr-date mono" datetime="2026-12-02">Dec 2</time>
+        <span class="jr-node" aria-hidden="true"></span>
+        <div class="jr-body"><p><strong>Peripheral checks pass.</strong> Motors, encoders, IMU and the ESP32-C3 link checked one by one. Motor directions and encoder signs fixed.</p></div>
+      </li>
+      <li class="jr-item jr-item--minor" data-reveal>
+        <time class="jr-date mono" datetime="2026-12-03">Dec 3</time>
+        <span class="jr-node" aria-hidden="true"></span>
+        <div class="jr-body"><p><strong>Telemetry.</strong> The AVR sends its pose back, and the live dashboard goes up. Rotate first, then drive.</p></div>
+      </li>
+      <li class="jr-item jr-item--major" data-c="green" data-reveal>
+        <time class="jr-date mono" datetime="2026-12-04">Dec 4</time>
+        <span class="jr-node" aria-hidden="true"></span>
+        <div class="jr-body jr-card">
+          <div class="jr-card__head">
+            <p class="jr-kicker mono">Pushing</p>
+            <h3 class="jr-title">Final build</h3>
+          </div>
+          <div class="jr-card__main">
+            <p class="jr-text">GO_TO commands with CAPTURE and RELEASE, heading correction while driving, steering while pushing, and a Powerpuff screen for each state. Photos of the finished robot show a white printed shell, the LCD under a window on top and a flat blade with angled wings in front.</p>
+            <ul class="jr-chips cluster" role="list"><li class="chip chip--mono">push cap 5 to 7 cm/s</li><li class="chip chip--mono">pose at about 5 Hz</li></ul>
+            <a class="jr-link" href="#build">See photos of the finished robot <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+          </div>
+        </div>
+      </li>
+    </ol>
+  </div>
+
+  <div class="jr-compare" id="journey-compare">
+    <div class="jr-compare__head">
+      <h3 class="jr-compare__title" data-reveal>What we planned.<br /><span class="text-gradient">What we built.</span></h3>
+      <p class="jr-compare__lead" data-reveal>The proposal promised more sensing than the final robot uses. Here is the straight comparison, item by item.</p>
+    </div>
+
+    <div class="jr-summary glass glass--flat" data-reveal>
+      <div class="jr-bar" role="img" aria-label="20 items: 2 built as planned, 8 changed, 4 partly built, 6 next"><span class="jr-bar__seg jr-bar__seg--built" style="--w: 10%"></span><span class="jr-bar__seg jr-bar__seg--changed" style="--w: 40%"></span><span class="jr-bar__seg jr-bar__seg--partial" style="--w: 20%"></span><span class="jr-bar__seg jr-bar__seg--future" style="--w: 30%"></span></div>
+      <div class="segmented jr-filters" role="group" aria-label="Filter the comparison by status">
+          <button type="button" aria-pressed="true" data-filter="all">All <span class="mono">20</span></button>
+          <button type="button" aria-pressed="false" data-filter="built"><span class="jr-dot jr-dot--built" aria-hidden="true"></span>Built <span class="mono">2</span></button>
+          <button type="button" aria-pressed="false" data-filter="changed"><span class="jr-dot jr-dot--changed" aria-hidden="true"></span>Changed <span class="mono">8</span></button>
+          <button type="button" aria-pressed="false" data-filter="partial"><span class="jr-dot jr-dot--partial" aria-hidden="true"></span>Partial <span class="mono">4</span></button>
+          <button type="button" aria-pressed="false" data-filter="future"><span class="jr-dot jr-dot--future" aria-hidden="true"></span>Next <span class="mono">6</span></button>
+      </div>
+    </div>
+
+    <div class="jr-table" data-reveal>
+      <div class="jr-row jr-row--head" aria-hidden="true">
+        <span>Topic</span><span>Proposal</span><span>Built</span><span>Status</span>
+      </div>
+      <ul class="jr-rows" role="list" aria-live="polite">
+        <li class="jr-row" data-status="changed">
+          <span class="jr-row__topic">Who plans</span>
+          <span class="jr-row__plan"><span class="jr-row__label">Proposal</span>Grid A* on the AVR, 50 mm cells</span>
+          <span class="jr-row__built"><span class="jr-row__label">Built</span>Theta* and a push planner in the phone app, 1 cm grid</span>
+          <span class="jr-row__status"><span class="chip chip--dot chip--blue">Changed</span></span>
+        </li>
+        <li class="jr-row" data-status="changed">
+          <span class="jr-row__topic">Finding objects</span>
+          <span class="jr-row__plan"><span class="jr-row__label">Proposal</span>Tap each object in a web app</span>
+          <span class="jr-row__built"><span class="jr-row__label">Built</span>SAM 3 outlines them, you drag them in a native app</span>
+          <span class="jr-row__status"><span class="chip chip--dot chip--blue">Changed</span></span>
+        </li>
+        <li class="jr-row" data-status="partial">
+          <span class="jr-row__topic">Table markers</span>
+          <span class="jr-row__plan"><span class="jr-row__label">Proposal</span>Four fiducials with perspective correction</span>
+          <span class="jr-row__built"><span class="jr-row__label">Built</span>Three blue and one red tape marker, rotate and crop only</span>
+          <span class="jr-row__status"><span class="chip chip--dot chip--amber">Partial</span></span>
+        </li>
+        <li class="jr-row" data-status="changed">
+          <span class="jr-row__topic">Mat</span>
+          <span class="jr-row__plan"><span class="jr-row__label">Proposal</span>1016 × 762 mm</span>
+          <span class="jr-row__built"><span class="jr-row__label">Built</span>120 × 100 cm</span>
+          <span class="jr-row__status"><span class="chip chip--dot chip--blue">Changed</span></span>
+        </li>
+        <li class="jr-row" data-status="changed">
+          <span class="jr-row__topic">Body</span>
+          <span class="jr-row__plan"><span class="jr-row__label">Proposal</span>Two laser cut acrylic decks, about 160 × 220 mm</span>
+          <span class="jr-row__built"><span class="jr-row__label">Built</span>A white base plate under a printed white shell, with DESKDOZER on top and round covers over the wheels</span>
+          <span class="jr-row__status"><span class="chip chip--dot chip--blue">Changed</span></span>
+        </li>
+        <li class="jr-row" data-status="built">
+          <span class="jr-row__topic">Wireless bridge</span>
+          <span class="jr-row__plan"><span class="jr-row__label">Proposal</span>ESP32-C3 relay</span>
+          <span class="jr-row__built"><span class="jr-row__label">Built</span>ESP32-C3 HTTP server that checks the JSON, frames UART packets and hosts a live dashboard</span>
+          <span class="jr-row__status"><span class="chip chip--dot chip--green">Built</span></span>
+        </li>
+        <li class="jr-row" data-status="partial">
+          <span class="jr-row__topic">Upload checks</span>
+          <span class="jr-row__plan"><span class="jr-row__label">Proposal</span>Checksum with ACK or NAK</span>
+          <span class="jr-row__built"><span class="jr-row__label">Built</span>Sync bytes and range checks. Pose telemetry has an XOR checksum, the route has none.</span>
+          <span class="jr-row__status"><span class="chip chip--dot chip--amber">Partial</span></span>
+        </li>
+        <li class="jr-row" data-status="changed">
+          <span class="jr-row__topic">Status to user</span>
+          <span class="jr-row__plan"><span class="jr-row__label">Proposal</span>Robot state in the app within 1 s</span>
+          <span class="jr-row__built"><span class="jr-row__label">Built</span>Pose and state about 5 times a second on the ESP32 dashboard, plus a state screen on the robot</span>
+          <span class="jr-row__status"><span class="chip chip--dot chip--blue">Changed</span></span>
+        </li>
+        <li class="jr-row" data-status="partial">
+          <span class="jr-row__topic">Localization</span>
+          <span class="jr-row__plan"><span class="jr-row__label">Proposal</span>Encoders fused with a gyro</span>
+          <span class="jr-row__built"><span class="jr-row__label">Built</span>Wheel encoders only. The IMU has a standalone test.</span>
+          <span class="jr-row__status"><span class="chip chip--dot chip--amber">Partial</span></span>
+        </li>
+        <li class="jr-row" data-status="changed">
+          <span class="jr-row__topic">Wheel control</span>
+          <span class="jr-row__plan"><span class="jr-row__label">Proposal</span>PI speed loop per wheel at 100 Hz</span>
+          <span class="jr-row__built"><span class="jr-row__label">Built</span>100 Hz position and heading control, wheel speed set open loop from PWM duty</span>
+          <span class="jr-row__status"><span class="chip chip--dot chip--blue">Changed</span></span>
+        </li>
+        <li class="jr-row" data-status="partial">
+          <span class="jr-row__topic">Pushing</span>
+          <span class="jr-row__plan"><span class="jr-row__label">Proposal</span>Up to two straight pushes, floating blade</span>
+          <span class="jr-row__built"><span class="jr-row__label">Built</span>One straight push per object, with CAPTURE and RELEASE events. The blade is a flat printed plate with angled wings.</span>
+          <span class="jr-row__status"><span class="chip chip--dot chip--amber">Partial</span></span>
+        </li>
+        <li class="jr-row" data-status="built">
+          <span class="jr-row__topic">Display</span>
+          <span class="jr-row__plan"><span class="jr-row__label">Proposal</span>ST7735 status screen</span>
+          <span class="jr-row__built"><span class="jr-row__label">Built</span>ST7735R with a full screen Powerpuff Girl for each state</span>
+          <span class="jr-row__status"><span class="chip chip--dot chip--green">Built</span></span>
+        </li>
+        <li class="jr-row" data-status="changed">
+          <span class="jr-row__topic">Power</span>
+          <span class="jr-row__plan"><span class="jr-row__label">Proposal</span>USB-C power bank</span>
+          <span class="jr-row__built"><span class="jr-row__label">Built</span>A 4 AA pack for the motors and a 9&nbsp;V battery for logic</span>
+          <span class="jr-row__status"><span class="chip chip--dot chip--blue">Changed</span></span>
+        </li>
+        <li class="jr-row" data-status="changed">
+          <span class="jr-row__topic">Speeds</span>
+          <span class="jr-row__plan"><span class="jr-row__label">Proposal</span>Cruise 100 mm/s, push 60 mm/s</span>
+          <span class="jr-row__built"><span class="jr-row__label">Built</span>Seek up to 4 cm/s, push up to 7 cm/s</span>
+          <span class="jr-row__status"><span class="chip chip--dot chip--blue">Changed</span></span>
+        </li>
+        <li class="jr-row" data-status="future">
+          <span class="jr-row__topic">Contact sensing</span>
+          <span class="jr-row__plan"><span class="jr-row__label">Proposal</span>Force sensor behind the blade</span>
+          <span class="jr-row__built"><span class="jr-row__label">Built</span>Not in the final firmware</span>
+          <span class="jr-row__status"><span class="chip chip--dot chip--pink">Next</span></span>
+        </li>
+        <li class="jr-row" data-status="future">
+          <span class="jr-row__topic">Edge safety</span>
+          <span class="jr-row__plan"><span class="jr-row__label">Proposal</span>Four cliff sensors with a brake in the ADC interrupt</span>
+          <span class="jr-row__built"><span class="jr-row__label">Built</span>Not in the final firmware. A seek timeout and a stall check stop the motors.</span>
+          <span class="jr-row__status"><span class="chip chip--dot chip--pink">Next</span></span>
+        </li>
+        <li class="jr-row" data-status="future">
+          <span class="jr-row__topic">Range sensing</span>
+          <span class="jr-row__plan"><span class="jr-row__label">Proposal</span>Sharp IR rangefinder ahead of the blade</span>
+          <span class="jr-row__built"><span class="jr-row__label">Built</span>A two can ultrasonic module sits in the blade, but the final firmware does not read it</span>
+          <span class="jr-row__status"><span class="chip chip--dot chip--pink">Next</span></span>
+        </li>
+        <li class="jr-row" data-status="future">
+          <span class="jr-row__topic">Buzzer and buttons</span>
+          <span class="jr-row__plan"><span class="jr-row__label">Proposal</span>Piezo alerts, START, STOP and MODE buttons</span>
+          <span class="jr-row__built"><span class="jr-row__label">Built</span>The shell has a round cap and a small hole grille on top, but the firmware reads no button and drives no buzzer</span>
+          <span class="jr-row__status"><span class="chip chip--dot chip--pink">Next</span></span>
+        </li>
+        <li class="jr-row" data-status="future">
+          <span class="jr-row__topic">Return HOME</span>
+          <span class="jr-row__plan"><span class="jr-row__label">Proposal</span>Drive home after the last object</span>
+          <span class="jr-row__built"><span class="jr-row__label">Built</span>Not planned yet. The robot starts from a fixed pose at (30, 32) cm.</span>
+          <span class="jr-row__status"><span class="chip chip--dot chip--pink">Next</span></span>
+        </li>
+        <li class="jr-row" data-status="future">
+          <span class="jr-row__topic">Validation</span>
+          <span class="jr-row__plan"><span class="jr-row__label">Proposal</span>13 SRS and 13 HRS requirements, each with a validation test</span>
+          <span class="jr-row__built"><span class="jr-row__label">Built</span>Formal trial results are not written up yet</span>
+          <span class="jr-row__status"><span class="chip chip--dot chip--pink">Next</span></span>
+        </li>
+      </ul>
+      <button class="btn btn--ghost btn--sm jr-more" type="button" hidden aria-expanded="false">Show all 20</button>
+    </div>
+
+    <div class="callout callout--future jr-next" data-reveal>
+      <svg class="callout__icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v6l3.5 2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="8" r="6.3" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
+      <p><strong>Next.</strong> Cliff sensors, the force sensor and the gyro were wired on the bench in Sprint 2. Bringing them into the final firmware, and running the validation trials, come next.</p>
+    </div>
+  </div>
+</div>

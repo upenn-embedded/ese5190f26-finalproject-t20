@@ -1,0 +1,938 @@
+/* Hardware section: the finished robot taken apart on a scroll driven stage, then the MVP photo, pinout and planned parts.
+   Default layout is the short static version (mobile, reduced motion, no JS).
+   js/sections/hardware.js adds .hw-is-pinned on wide screens for the pinned scrollytelling version. */
+
+#hardware {
+  --hw-accent: var(--pink);
+  --hw-accent-rgb: var(--pink-rgb);
+  /* About 15 units of scroll: one per part, less for the shell coming off and going back on */
+  --hw-pin-height: 660vh;
+}
+
+/* Touch screens that get the pinned stage (tablets in landscape): a shorter pin, so it takes fewer swipes */
+@media (pointer: coarse) {
+  #hardware {
+    --hw-pin-height: 440vh;
+  }
+}
+
+.hw-head {
+  margin-bottom: var(--space-7);
+}
+
+/* == stage, static layout == */
+.hw-pin {
+  position: relative;
+}
+
+.hw-sticky {
+  position: relative;
+  width: min(100% - var(--gutter) * 2, var(--container));
+  margin-inline: auto;
+  display: grid;
+  gap: var(--space-4);
+}
+
+.hw-backdrop {
+  display: none;
+}
+
+.hw-scene {
+  --scene-ratio: 5 / 6;
+  border: 1px solid var(--line);
+  background:
+    radial-gradient(60% 55% at 50% 58%, rgba(var(--hw-accent-rgb), 0.10), transparent 70%),
+    radial-gradient(90% 70% at 50% 100%, rgba(255, 255, 255, 0.04), transparent 70%),
+    var(--bg-2);
+  transition: background var(--dur-4) var(--ease-out);
+}
+
+@media (min-width: 640px) {
+  .hw-scene {
+    --scene-ratio: 16 / 10;
+  }
+}
+
+/* Tablets in portrait: a taller stage, so the robot fills more of the width than a wide letterbox allows */
+@media (min-width: 640px) and (max-width: 959px) {
+  .hw-scene {
+    --scene-ratio: 4 / 3;
+  }
+}
+
+.hw-scene .scene__poster {
+  object-fit: cover;
+}
+
+.hw-ui {
+  justify-content: flex-end;
+}
+
+.hw-toggle {
+  background: rgba(7, 8, 11, 0.55);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+/* Hide controls that need the module until it mounts */
+#hardware:not(.is-mounted) .hw-ui,
+#hardware:not(.is-mounted) .hw-hud {
+  display: none;
+}
+
+/* == overlay callouts == */
+.hw-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--dur-3) var(--ease-out);
+}
+
+.hw-scene.is-ready .hw-overlay {
+  opacity: 1;
+}
+
+.hw-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.hw-lines path {
+  fill: none;
+  stroke: var(--hw-accent);
+  stroke-width: 1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 6px rgba(var(--hw-accent-rgb), 0.6));
+}
+
+.hw-lines path.hw-lines__casing {
+  stroke: rgba(7, 8, 11, 0.72);
+  stroke-width: 4;
+  filter: none;
+}
+
+.hw-dot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  will-change: transform, opacity;
+}
+
+.hw-dot::before {
+  content: '';
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  border-radius: 50%;
+  background: rgba(242, 244, 248, 0.85);
+  box-shadow: 0 0 0 4px rgba(242, 244, 248, 0.10), 0 0 12px rgba(242, 244, 248, 0.35);
+  transition: background var(--dur-2) ease, box-shadow var(--dur-2) ease, transform var(--dur-3) var(--ease-out);
+}
+
+.hw-dot__num {
+  position: absolute;
+  left: 10px;
+  top: -8px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+  color: var(--text-2);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+  white-space: nowrap;
+}
+
+.hw-dot.is-active::before {
+  background: var(--hw-accent);
+  transform: scale(1.35);
+  box-shadow: 0 0 0 5px rgba(var(--hw-accent-rgb), 0.18), 0 0 18px rgba(var(--hw-accent-rgb), 0.9);
+}
+
+.hw-dot.is-active .hw-dot__num {
+  opacity: 0;
+}
+
+.hw-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  gap: 2px;
+  padding: 10px 14px 11px;
+  border: 1px solid rgba(var(--hw-accent-rgb), 0.35);
+  border-radius: var(--r-sm);
+  background: linear-gradient(180deg, rgba(20, 23, 30, 0.88), rgba(12, 14, 19, 0.8));
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), 0 0 24px rgba(var(--hw-accent-rgb), 0.12);
+  white-space: nowrap;
+  will-change: transform, opacity;
+  opacity: 0;
+  transition: opacity var(--dur-2) var(--ease-out);
+}
+
+.hw-label.is-on {
+  opacity: 1;
+}
+
+.hw-label__name {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+.hw-label__part {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+
+.hw-label__num {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.12em;
+  color: var(--hw-accent);
+}
+
+/* == readout and step list, static layout == */
+.hw-hud {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.hw-readout {
+  padding: var(--space-5);
+  border-radius: var(--r-lg);
+}
+
+.hw-readout__count {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: var(--space-3);
+}
+
+.hw-readout__index {
+  font-family: var(--font-display);
+  font-size: var(--step-5);
+  font-weight: 500;
+  line-height: 0.9;
+  letter-spacing: -0.04em;
+  background: linear-gradient(180deg, #fff 10%, var(--hw-accent) 140%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  padding-bottom: 0.06em;
+}
+
+.hw-readout__index.is-badge {
+  min-width: 1.6em;
+}
+
+.hw-readout__check {
+  display: block;
+  width: 0.9em;
+  height: 0.9em;
+  fill: none;
+  stroke: var(--hw-accent);
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 12px rgba(var(--hw-accent-rgb), 0.55));
+}
+
+.hw-readout__total {
+  font-family: var(--font-mono);
+  font-size: var(--step--2);
+  color: var(--text-3);
+  letter-spacing: 0.08em;
+}
+
+.hw-readout__name {
+  font-family: var(--font-display);
+  font-size: var(--step-3);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  color: var(--text);
+  text-wrap: balance;
+}
+
+.hw-readout__part {
+  display: inline-block;
+  margin-top: var(--space-3);
+  padding: 5px 10px;
+  border: 1px solid rgba(var(--hw-accent-rgb), 0.35);
+  border-radius: var(--r-xs);
+  background: rgba(var(--hw-accent-rgb), 0.07);
+  font-family: var(--font-mono);
+  font-size: var(--step--2);
+  color: var(--text);
+  transition: border-color var(--dur-3) ease, background-color var(--dur-3) ease;
+}
+
+.hw-readout__role {
+  margin-top: var(--space-4);
+  color: var(--text-2);
+  font-size: var(--step-0);
+  line-height: 1.55;
+  max-width: 44ch;
+}
+
+.hw-readout__meta {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+  color: var(--text-3);
+}
+
+.hw-readout.is-swap > * {
+  animation: hw-swap var(--dur-3) var(--ease-out) both;
+}
+
+.hw-readout.is-swap > :nth-child(2) { animation-delay: 30ms; }
+.hw-readout.is-swap > :nth-child(3) { animation-delay: 60ms; }
+.hw-readout.is-swap > :nth-child(4) { animation-delay: 90ms; }
+.hw-readout.is-swap > :nth-child(5) { animation-delay: 120ms; }
+
+@keyframes hw-swap {
+  from { opacity: 0; transform: translate3d(0, 10px, 0); filter: blur(4px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+
+.hw-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hw-steps button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--text-2);
+  font-size: var(--step--1);
+  font-weight: 500;
+  transition: color var(--dur-2) ease, border-color var(--dur-2) ease, background-color var(--dur-2) ease;
+}
+
+.hw-steps button:hover {
+  color: var(--text);
+  border-color: var(--line-2);
+}
+
+.hw-steps__i {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-3);
+  letter-spacing: 0.04em;
+}
+
+.hw-steps button[aria-current='step'] {
+  color: var(--text);
+  border-color: rgba(var(--hw-accent-rgb), 0.5);
+  background: rgba(var(--hw-accent-rgb), 0.10);
+}
+
+.hw-steps button[aria-current='step'] .hw-steps__i {
+  color: var(--hw-accent);
+}
+
+.hw-progress,
+.hw-hint {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .hw-steps button {
+    min-height: 44px;
+  }
+}
+
+/* Wide screens without the pinned version (reduced motion or short windows): scene on the left, readout and part
+   buttons on the right. The buttons wrap as compact pills so the column stays about as tall as the stage. */
+@media (min-width: 960px) {
+  #hardware:not(.hw-is-pinned).is-mounted .hw-sticky {
+    grid-template-columns: minmax(0, 2.4fr) minmax(280px, 1fr);
+    align-items: center;
+    gap: var(--space-6);
+  }
+  #hardware[data-hw-mode='static'] .hw-steps button {
+    min-height: 34px;
+    padding: 0 11px;
+  }
+}
+
+/* Without WebGL the part buttons have nothing to point at, so the poster stands alone */
+#hardware:has(.hw-scene.is-fallback) .hw-hud {
+  display: none;
+}
+
+@media (min-width: 960px) {
+  #hardware:has(.hw-scene.is-fallback) .hw-sticky {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 1040px;
+  }
+}
+
+/* == pinned scrollytelling layout (added by JS on wide screens) == */
+#hardware.hw-is-pinned .hw-head {
+  margin-bottom: 0;
+}
+
+#hardware.hw-is-pinned .hw-pin {
+  height: var(--hw-pin-height);
+}
+
+#hardware.hw-is-pinned .hw-sticky {
+  position: sticky;
+  top: 0;
+  display: block;
+  width: 100%;
+  height: 100vh;
+  height: 100svh;
+}
+
+#hardware.hw-is-pinned .hw-backdrop {
+  display: block;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(42% 52% at 62% 56%, rgba(var(--hw-accent-rgb), 0.11), transparent 70%),
+    radial-gradient(30% 30% at 62% 78%, rgba(255, 255, 255, 0.035), transparent 70%);
+  transition: background var(--dur-4) var(--ease-out);
+}
+
+/* Soft fades at the top and bottom of the pinned stage so it melts into the page.
+   The canvas is transparent, so masking the layers lets the page atmosphere show through with no edge. */
+#hardware.hw-is-pinned .hw-backdrop,
+#hardware.hw-is-pinned .hw-scene > canvas,
+#hardware.hw-is-pinned .hw-scene > .scene__poster {
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 12vh, #000 calc(100% - 12vh), transparent);
+  mask-image: linear-gradient(180deg, transparent, #000 12vh, #000 calc(100% - 12vh), transparent);
+}
+
+#hardware.hw-is-pinned .hw-scene {
+  position: absolute;
+  inset: 0;
+  aspect-ratio: auto;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+/* The badge and the progress line sit on the page's content edge, so they line up with the nav at every width */
+#hardware.hw-is-pinned .hw-scene .scene__tag {
+  top: auto;
+  bottom: 44px;
+  left: auto;
+  right: var(--edge);
+}
+
+#hardware.hw-is-pinned .hw-ui {
+  display: none;
+}
+
+#hardware.hw-is-pinned .hw-hud {
+  position: absolute;
+  z-index: 3;
+  top: var(--nav-h);
+  bottom: 0;
+  left: var(--edge);
+  width: min(400px, 31vw);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: var(--space-5);
+  padding: clamp(24px, 5vh, 56px) 0 64px;
+  pointer-events: none;
+}
+
+#hardware.hw-is-pinned .hw-hud > * {
+  pointer-events: auto;
+}
+
+/* The card is as tall as its text, and the part list keeps its place at the bottom of the column */
+#hardware.hw-is-pinned .hw-readout {
+  flex: none;
+  padding: var(--space-6);
+  overflow: hidden;
+}
+
+#hardware.hw-is-pinned .hw-readout__index {
+  font-size: var(--step-6);
+}
+
+#hardware.hw-is-pinned .hw-steps {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 0;
+  margin-top: auto;
+  padding-left: var(--space-2);
+}
+
+#hardware.hw-is-pinned .hw-steps button {
+  position: relative;
+  width: 100%;
+  min-height: 27px;
+  padding: 0 0 0 18px;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: none;
+  font-size: var(--step--2);
+  color: var(--text-3);
+}
+
+#hardware.hw-is-pinned .hw-steps button::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 8px;
+  height: 1px;
+  background: var(--line-strong);
+  transition: width var(--dur-3) var(--ease-out), background-color var(--dur-2) ease;
+}
+
+#hardware.hw-is-pinned .hw-steps button:hover {
+  color: var(--text);
+}
+
+#hardware.hw-is-pinned .hw-steps button > span {
+  transition: transform var(--dur-3) var(--ease-out), color var(--dur-2) ease;
+}
+
+/* The active entry slides right with a transform, not padding, so the list never reflows */
+#hardware.hw-is-pinned .hw-steps button[aria-current='step'] {
+  color: var(--text);
+}
+
+#hardware.hw-is-pinned .hw-steps button[aria-current='step'] > span {
+  transform: translateX(8px);
+}
+
+#hardware.hw-is-pinned .hw-steps button[aria-current='step']::before {
+  width: 16px;
+  background: var(--hw-accent);
+  box-shadow: 0 0 10px var(--hw-accent);
+}
+
+#hardware.hw-is-pinned .hw-steps button.is-done .hw-steps__i {
+  color: var(--text-2);
+}
+
+#hardware.hw-is-pinned .hw-progress {
+  display: block;
+  position: absolute;
+  z-index: 3;
+  left: var(--edge);
+  right: var(--edge);
+  bottom: 28px;
+  height: 1px;
+  background: var(--line);
+}
+
+#hardware.hw-is-pinned .hw-progress span {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  background: var(--grad-team);
+  box-shadow: 0 0 12px rgba(var(--hw-accent-rgb), 0.6);
+}
+
+#hardware.hw-is-pinned .hw-hint {
+  display: block;
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: 44px;
+  transform: translateX(-50%);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  transition: opacity var(--dur-3) ease;
+}
+
+#hardware.hw-is-pinned .hw-hint::after {
+  content: '';
+  display: block;
+  width: 1px;
+  height: 28px;
+  margin: 10px auto 0;
+  background: linear-gradient(180deg, var(--text-3), transparent);
+}
+
+#hardware.hw-is-pinned .hw-hint.is-hidden {
+  opacity: 0;
+}
+
+#hardware.hw-is-pinned .hw-caption {
+  margin-top: 0;
+}
+
+/* == parts list ==
+   The live stage tells every part in its readout, so with JS and WebGL the list is only there for screen readers.
+   Without them (no JS, no WebGL, or a failed module) it shows as a compact list under the still render. */
+.hw-caption {
+  margin-top: var(--space-4);
+  max-width: 72ch;
+}
+
+.hw-list-wrap {
+  margin-top: var(--space-7);
+}
+
+.hw-list__title {
+  margin-bottom: var(--space-4);
+}
+
+.hw-list {
+  display: grid;
+  gap: 0 var(--space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: hw;
+}
+
+@media (min-width: 760px) {
+  .hw-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.hw-item {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding: var(--space-3) 0 var(--space-3) 2.6em;
+  border-top: 1px solid var(--line);
+  counter-increment: hw;
+}
+
+.hw-item::before {
+  content: counter(hw, decimal-leading-zero);
+  position: absolute;
+  left: 0;
+  top: calc(var(--space-3) + 3px);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--pink);
+}
+
+.hw-item__name {
+  font-family: var(--font-display);
+  font-size: var(--step-0);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.hw-item__part,
+.hw-item__meta {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.hw-item__role {
+  font-size: var(--step--1);
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+.js:not(.no-webgl) #hardware:not(.is-mount-failed):not(:has(.hw-scene.is-fallback)) .hw-list-wrap {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* == photo and pinout == */
+.hw-proof {
+  display: grid;
+  gap: var(--space-5);
+  margin-top: var(--space-8);
+  align-items: start;
+}
+
+@media (min-width: 960px) {
+  .hw-proof {
+    grid-template-columns: 1fr 1.1fr;
+    gap: var(--space-6);
+  }
+}
+
+.hw-photo,
+.hw-shot {
+  margin: 0;
+}
+
+.hw-photo__frame {
+  aspect-ratio: 9 / 8;
+}
+
+.hw-shot__frame {
+  aspect-ratio: 1200 / 1133;
+}
+
+.hw-photo__frame img,
+.hw-shot__frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.hw-photo__tag {
+  position: absolute;
+  left: 16px;
+  top: 16px;
+}
+
+.hw-photo figcaption strong,
+.hw-shot figcaption strong {
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+.hw-pinout {
+  padding: clamp(20px, 1rem + 1.5vw, 36px);
+}
+
+.hw-pinout__title {
+  margin: var(--space-3) 0 var(--space-5);
+  max-width: 26ch;
+}
+
+.hw-pins {
+  display: grid;
+  gap: var(--space-5) var(--space-6);
+}
+
+@media (min-width: 560px) {
+  .hw-pins {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.hw-pins__label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+.hw-pins__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 10px var(--c);
+}
+
+.hw-pins__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hw-pins__list li {
+  display: grid;
+  grid-template-columns: 76px 1fr;
+  gap: var(--space-3);
+  align-items: baseline;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--step--1);
+  color: var(--text-2);
+}
+
+.hw-pins__list li:last-child {
+  border-bottom: 0;
+}
+
+.hw-pins__list code {
+  padding: 0;
+  background: none;
+  border: 0;
+  font-size: 12px;
+  color: var(--text);
+}
+
+/* == history row: the MVP photo beside the parts that were planned but not built == */
+.hw-later {
+  display: grid;
+  gap: var(--space-5);
+  margin-top: var(--space-7);
+  align-items: start;
+}
+
+@media (min-width: 960px) {
+  .hw-later {
+    grid-template-columns: minmax(0, 0.56fr) minmax(0, 1.44fr);
+    gap: var(--space-6);
+  }
+  .hw-later .hw-planned__list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* == planned, not built == */
+.hw-planned {
+  padding: var(--space-5);
+  border: 1px dashed rgba(var(--pink-rgb), 0.28);
+  border-radius: var(--r-lg);
+  background: rgba(var(--pink-rgb), 0.025);
+}
+
+.hw-planned__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+}
+
+.hw-planned__text {
+  flex: 1 1 360px;
+  color: var(--text-2);
+  font-size: var(--step--1);
+}
+
+.hw-planned__list {
+  display: grid;
+  gap: var(--space-3) var(--space-5);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+  margin: var(--space-5) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hw-planned__list li {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  font-size: var(--step--1);
+}
+
+.hw-planned__list strong {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.hw-planned__list span {
+  color: var(--text-3);
+  line-height: 1.5;
+}
+
+/* The tag says Real time render only while the live canvas is showing. The poster is a still render. */
+.hw-scene .hw-tag-live,
+.hw-scene.is-ready .hw-tag-still {
+  display: none;
+}
+
+.hw-scene.is-ready .hw-tag-live {
+  display: inline;
+}
+
+/* Static layout: the readout sits next to or under the stage with a smaller counter. The callout card on the canvas
+   only shows on wide stages, phones read the part from the readout. */
+#hardware[data-hw-mode='static'] .hw-readout {
+  padding: var(--space-5);
+}
+
+#hardware[data-hw-mode='static'] .hw-readout__index {
+  font-size: var(--step-4);
+}
+
+#hardware[data-hw-mode='static'] .hw-readout__name {
+  font-size: var(--step-2);
+}
+
+#hardware[data-hw-mode='static'] .hw-readout__role {
+  font-size: var(--step--1);
+}
+
+/* Without WebGL the poster stays, so hide the controls and callouts that only make sense with the live scene */
+.hw-scene.is-fallback .hw-ui,
+.hw-scene.is-fallback .hw-overlay {
+  display: none;
+}
+
+/* Shorter windows: tighten the pinned readout and fold the step list into a compact row of numbers */
+@media (max-height: 960px) {
+  #hardware.hw-is-pinned .hw-readout {
+    padding: var(--space-5);
+  }
+  #hardware.hw-is-pinned .hw-readout__index {
+    font-size: var(--step-5);
+  }
+  #hardware.hw-is-pinned .hw-readout__role {
+    font-size: var(--step--1);
+  }
+  #hardware.hw-is-pinned .hw-steps {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding-left: 0;
+  }
+  #hardware.hw-is-pinned .hw-steps button,
+  #hardware.hw-is-pinned .hw-steps button[aria-current='step'] {
+    width: auto;
+    min-height: 32px;
+    padding: 0 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-pill);
+  }
+  #hardware.hw-is-pinned .hw-steps button > span:last-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  #hardware.hw-is-pinned .hw-steps button::before {
+    display: none;
+  }
+  #hardware.hw-is-pinned .hw-steps button[aria-current='step'] > span {
+    transform: none;
+  }
+  #hardware.hw-is-pinned .hw-steps button[aria-current='step'] {
+    border-color: rgba(var(--hw-accent-rgb), 0.5);
+    background: rgba(var(--hw-accent-rgb), 0.12);
+  }
+}

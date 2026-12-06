@@ -1,0 +1,5 @@
+# Build inputs for index.html, not pages. Crawlers read this file only at the root of a domain,
+# so it takes effect if the site moves to its own domain. Nothing on the page links to these folders.
+User-agent: *
+Disallow: /partials/
+Disallow: /tools/

@@ -1,0 +1,778 @@
+/* Hero: full viewport real time render behind a huge headline, the CTAs and a strip of key numbers.
+   Text never waits for JavaScript. It plays a short CSS intro on load, and the canvas fades in once its first frame is drawn. */
+
+#hero {
+  --hero-pad-top: calc(var(--nav-h) + clamp(28px, 7vh, 96px));
+  --hero-pad-bottom: clamp(20px, 4.5vh, 48px);
+  /* Eased fade to nothing at the bottom edge. The stage and the scrim both use it, so neither leaves a line where the
+     next section starts: a straight ramp shows a crease, and a scrim that is still dark at the edge would cut off the
+     page atmosphere behind it. */
+  --hero-fade: linear-gradient(to bottom, #000 0%, #000 60%, rgba(0, 0, 0, 0.84) 70%, rgba(0, 0, 0, 0.58) 79%, rgba(0, 0, 0, 0.32) 87%, rgba(0, 0, 0, 0.12) 94%, rgba(0, 0, 0, 0.03) 98%, transparent 100%);
+  position: relative;
+  min-height: 100vh;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding-top: var(--hero-pad-top);
+  padding-bottom: var(--hero-pad-bottom);
+  overflow: clip;
+}
+
+/* == stage == */
+.hero__stage {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  -webkit-mask-image: var(--hero-fade);
+  mask-image: var(--hero-fade);
+}
+
+.hero__stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  opacity: 0;
+  transform: scale(1.025);
+  transition:
+    opacity 1.8s var(--ease-out),
+    transform 2.6s var(--ease-out);
+}
+
+.hero__stage.is-ready canvas {
+  opacity: 1;
+  transform: none;
+}
+
+/* Soft colored light behind the robot that is there from the first paint, so the page never looks empty while three.js loads */
+.hero__stage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(38% 46% at 70% 52%, rgba(var(--blue-rgb), 0.13), transparent 70%),
+    radial-gradient(30% 40% at 60% 62%, rgba(var(--pink-rgb), 0.12), transparent 70%),
+    radial-gradient(26% 30% at 80% 66%, rgba(var(--green-rgb), 0.07), transparent 70%);
+  pointer-events: none;
+}
+
+.hero__poster {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 62% 50%;
+  display: none;
+  opacity: 0.92;
+}
+
+/* The poster only shows when there is no live scene: no JavaScript, no WebGL, or a failed scene.
+   It is lazy and display none until then, so browsers with a live scene never download it. */
+html:not(.js) .hero__poster,
+.no-webgl .hero__poster,
+.hero__stage.is-fallback .hero__poster,
+#hero.is-mount-failed .hero__poster {
+  display: block;
+}
+
+/* Wide screens: the still poster is scaled toward the right edge so the robot clears the wordmark, the way
+   hero.js frames the live scene. Its edges fade so the scaled image has no visible border. */
+@media (min-width: 1000px) and (min-aspect-ratio: 13 / 10) {
+  .hero__poster {
+    transform-origin: 100% 56%;
+    transform: scale(0.85);
+    -webkit-mask-image: radial-gradient(64% 70% at 62% 52%, #000 60%, transparent 100%);
+    mask-image: radial-gradient(64% 70% at 62% 52%, #000 60%, transparent 100%);
+  }
+}
+
+@media (min-width: 1700px) and (min-aspect-ratio: 13 / 10) {
+  .hero__poster {
+    transform: scale(0.78);
+  }
+}
+
+.hero__scrim {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  -webkit-mask-image: var(--hero-fade);
+  mask-image: var(--hero-fade);
+  background:
+    linear-gradient(90deg, rgba(7, 8, 11, 0.88) 0%, rgba(7, 8, 11, 0.62) 26%, rgba(7, 8, 11, 0.12) 52%, transparent 66%),
+    linear-gradient(0deg, rgba(7, 8, 11, 0.9) 0%, rgba(7, 8, 11, 0.4) 16%, transparent 34%),
+    linear-gradient(180deg, rgba(7, 8, 11, 0.55) 0%, transparent 18%);
+}
+
+/* == layout == */
+.hero__inner {
+  position: relative;
+  flex: 1;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: clamp(32px, 6vh, 72px);
+}
+
+.hero__copy {
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: clamp(18px, 2.6vh, 28px);
+  max-width: min(100%, 720px);
+}
+
+.hero__eyebrow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+}
+
+.hero__eyebrow .chip {
+  background: rgba(7, 8, 11, 0.45);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.hero__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(60px, 10.6vw, 172px);
+  font-weight: 600;
+  line-height: 0.86;
+  /* resting tracking. hero.js reads it to measure the wordmark before its intro animation ends */
+  --title-track: -0.062em;
+  letter-spacing: var(--title-track);
+  /* optical nudge so the D lines up with the text below */
+  margin-left: -0.055em;
+}
+
+.hero__word {
+  display: inline-block;
+  padding: 0.04em 0.06em 0.14em 0;
+  margin-bottom: -0.14em;
+  background:
+    linear-gradient(100deg, #ffffff 0%, #ffffff 38%, #ffd1e5 58%, #bde9ff 76%, #c6f6d3 96%);
+  background-size: 100% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 18px 50px rgba(0, 0, 0, 0.55));
+}
+
+.hero__tagline {
+  margin: 0;
+  max-width: 30ch;
+  font-family: var(--font-display);
+  font-size: clamp(20px, 1.25rem + 0.7vw, 30px);
+  font-weight: 400;
+  line-height: 1.28;
+  letter-spacing: -0.015em;
+  color: var(--text-2);
+  text-wrap: balance;
+}
+
+.hero__ctas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.hero__ctas .btn--ghost {
+  background: rgba(7, 8, 11, 0.4);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+.hero__gh {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+
+/* == stats == */
+.hero__stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  max-width: 980px;
+  border-top: 1px solid var(--line-2);
+}
+
+.hero__stat {
+  position: relative;
+  padding: 18px 20px 4px 0;
+}
+
+.hero__stat + .hero__stat {
+  padding-left: 20px;
+  border-left: 1px solid var(--line);
+}
+
+/* A short team color tick above each number */
+.hero__stat::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: 0;
+  width: 28px;
+  height: 1px;
+  background: var(--tick, var(--pink));
+  box-shadow: 0 0 12px var(--tick, var(--pink));
+}
+
+.hero__stat + .hero__stat::before {
+  left: 20px;
+}
+
+.hero__stat:nth-child(2) { --tick: var(--blue); }
+.hero__stat:nth-child(3) { --tick: var(--green); }
+.hero__stat:nth-child(4) { --tick: #f2f4f8; }
+
+.hero__stat dt {
+  font-family: var(--font-mono);
+  font-size: var(--step--2);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.hero__stat dd {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  margin: 10px 0 0;
+}
+
+.hero__num {
+  font-family: var(--font-display);
+  font-size: clamp(26px, 1.2rem + 1.4vw, 44px);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.035em;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hero__unit {
+  font-family: var(--font-mono);
+  font-size: var(--step--1);
+  color: var(--text-2);
+}
+
+/* == render label and live screen state == */
+.hero__hud {
+  position: absolute;
+  top: calc(var(--nav-h) + 20px);
+  right: max(var(--gutter), calc((100% - var(--container-wide)) / 2));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 1;
+}
+
+.hero__hud .tag {
+  background: rgba(7, 8, 11, 0.5);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.hero__state {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px 4px 9px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-xs);
+  background: rgba(7, 8, 11, 0.5);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+.hero__state[hidden] {
+  display: none;
+}
+
+.hero__state-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--state-color, var(--green));
+  box-shadow: 0 0 10px var(--state-color, var(--green));
+  transition: background-color 0.5s var(--ease-out), box-shadow 0.5s var(--ease-out);
+}
+
+.hero__state-label {
+  color: var(--text-3);
+}
+
+/* A hairline between label and value so the chip reads as Screen | Pushing, not as one phrase */
+.hero__state-name {
+  min-width: 7ch;
+  margin-left: 2px;
+  padding-left: 9px;
+  border-left: 1px solid var(--line-2);
+  color: var(--text);
+}
+
+/* The tag says Render, not Real time render, whenever the still poster stands in for the live scene */
+.hero__tag-still {
+  display: none;
+}
+
+html:not(.js) #hero .hero__tag-live,
+.no-webgl #hero .hero__tag-live,
+.hero__stage.is-fallback ~ .hero__hud .hero__tag-live,
+#hero.is-mount-failed .hero__tag-live {
+  display: none;
+}
+
+html:not(.js) #hero .hero__tag-still,
+.no-webgl #hero .hero__tag-still,
+.hero__stage.is-fallback ~ .hero__hud .hero__tag-still,
+#hero.is-mount-failed .hero__tag-still {
+  display: inline;
+}
+
+/* Pause and play for the looping scene, styled to sit with the tags */
+.hero__pause {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 4px 10px 4px 8px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-xs);
+  background: rgba(7, 8, 11, 0.5);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  color: var(--text-2);
+  cursor: pointer;
+  transition:
+    color var(--dur-2) var(--ease-out),
+    border-color var(--dur-2) var(--ease-out),
+    background-color var(--dur-2) var(--ease-out);
+}
+
+.hero__pause:hover {
+  color: var(--text);
+  border-color: var(--line-strong);
+  background: rgba(7, 8, 11, 0.7);
+}
+
+.hero__pause[hidden] {
+  display: none;
+}
+
+.hero__pause-icon {
+  width: 12px;
+  height: 12px;
+  flex: none;
+}
+
+.hero__pause[data-state='playing'] .hero__pause-icon--play,
+.hero__pause[data-state='paused'] .hero__pause-icon--pause {
+  display: none;
+}
+
+.hero__stage.is-fallback ~ .hero__hud .hero__pause {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .hero__pause {
+    min-height: 44px;
+    padding: 0 14px 0 12px;
+  }
+}
+
+/* Narrow phones: the button keeps its accessible name and shows only the icon, and the screen chip drops its
+   Screen label and divider, so the row fits one line at the larger label size */
+@media (max-width: 480px) {
+  .hero__state-label {
+    display: none;
+  }
+
+  .hero__state-name {
+    margin-left: 0;
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .hero__pause {
+    justify-content: center;
+    min-width: 44px;
+    padding: 0;
+  }
+
+  .hero__pause [data-hero-pause-label] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .hero__pause-icon {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+/* == scroll cue == */
+.hero__scroll {
+  position: absolute;
+  right: max(var(--gutter), calc((100% - var(--container-wide)) / 2));
+  bottom: calc(var(--hero-pad-bottom) + 6px);
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 4px;
+  font-family: var(--font-mono);
+  font-size: var(--step--2);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  text-decoration: none;
+  transition: color var(--dur-2) var(--ease-out);
+}
+
+.hero__scroll:hover {
+  color: var(--text);
+}
+
+.hero__scroll-line {
+  position: relative;
+  width: 1px;
+  height: 52px;
+  overflow: hidden;
+  background: var(--line-2);
+}
+
+.hero__scroll-line::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 40%;
+  background: linear-gradient(180deg, transparent, var(--text));
+  transform: translateY(-100%);
+}
+
+/* == load intro == */
+@media (prefers-reduced-motion: no-preference) {
+  .hero-in {
+    animation: hero-in 1.25s var(--ease-out) both;
+    animation-delay: calc(80ms + var(--in, 0) * 110ms);
+  }
+
+  .hero__title.hero-in {
+    animation-name: hero-in-title;
+    animation-duration: 1.6s;
+  }
+
+  .hero__scroll-line::after {
+    animation: hero-scroll 2.4s var(--ease-in-out) 1.6s infinite;
+  }
+
+  #hero.is-paused .hero__scroll-line::after {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes hero-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes hero-in-title {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 0.18em, 0);
+    filter: blur(14px);
+    letter-spacing: -0.02em;
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: blur(0);
+    letter-spacing: var(--title-track);
+  }
+}
+
+@keyframes hero-scroll {
+  0% { transform: translateY(-100%); }
+  60%, 100% { transform: translateY(260%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-in {
+    animation: none;
+  }
+  .hero__stage canvas {
+    transform: none;
+  }
+}
+
+/* == medium screens == */
+@media (max-width: 1100px) {
+  .hero__copy {
+    max-width: 620px;
+  }
+}
+
+/* == phones and narrow tablets: copy on top, robot in the middle, numbers at the bottom ==
+   Phones held sideways are excluded here. They use the wide layout with the short landscape tweaks at the end. */
+@media (max-width: 760px) and (min-height: 501px), (max-width: 760px) and (orientation: portrait), (max-aspect-ratio: 4 / 5) {
+  #hero {
+    --hero-pad-top: calc(var(--nav-h) + 22px);
+    --hero-pad-bottom: 22px;
+  }
+
+  .hero__inner {
+    grid-template-rows: auto 1fr auto;
+    gap: 0;
+  }
+
+  .hero__copy {
+    align-self: start;
+    gap: 14px;
+  }
+
+  .hero__title {
+    font-size: clamp(56px, 18.5vw, 104px);
+  }
+
+  .hero__tagline {
+    font-size: 18px;
+    max-width: 26ch;
+  }
+
+  .hero__stats {
+    grid-row: 3;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hero__stat,
+  .hero__stat + .hero__stat {
+    padding: 14px 12px 12px 0;
+    border-left: 0;
+  }
+
+  .hero__stat:nth-child(even) {
+    padding-left: 14px;
+    border-left: 1px solid var(--line);
+  }
+
+  .hero__stat:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+
+  .hero__stat::before,
+  .hero__stat + .hero__stat::before {
+    left: 0;
+  }
+
+  .hero__stat:nth-child(even)::before {
+    left: 14px;
+  }
+
+  .hero__stat:nth-child(n + 3)::before {
+    display: none;
+  }
+
+  .hero__num {
+    font-size: 26px;
+  }
+
+  .hero__scrim {
+    background:
+      linear-gradient(180deg, rgba(7, 8, 11, 0.82) 0%, rgba(7, 8, 11, 0.5) 32%, transparent 50%),
+      linear-gradient(0deg, rgba(7, 8, 11, 0.94) 0%, rgba(7, 8, 11, 0.6) 22%, transparent 40%);
+  }
+
+  .hero__poster {
+    object-position: 50% 60%;
+  }
+
+  .hero__hud {
+    top: auto;
+    right: var(--gutter);
+    left: var(--gutter);
+    bottom: calc(var(--hero-pad-bottom) + 190px);
+  }
+
+  .hero__hud .tag,
+  .hero__state {
+    white-space: nowrap;
+  }
+
+  .hero__pause {
+    margin-left: auto;
+  }
+
+  .hero__scroll {
+    display: none;
+  }
+}
+
+/* Tall tablets keep the stacked layout but have room for all four numbers in one row */
+@media (min-width: 600px) and (max-aspect-ratio: 4 / 5) {
+  .hero__stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .hero__stat:nth-child(n),
+  .hero__stat:nth-child(n + 3) {
+    padding: 16px 16px 8px;
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+
+  .hero__stat:first-child {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .hero__stat:nth-child(n)::before {
+    display: block;
+    left: 16px;
+  }
+
+  .hero__stat:first-child::before {
+    left: 0;
+  }
+
+  .hero__hud {
+    bottom: calc(var(--hero-pad-bottom) + 120px);
+  }
+
+  .hero__title {
+    font-size: clamp(56px, 15vw, 140px);
+  }
+
+  .hero__tagline {
+    font-size: clamp(18px, 3vw, 26px);
+  }
+}
+
+/* == phones held sideways: short and wide. Smaller type so the copy, the CTAs and the numbers fit one screen,
+   the copy kept to the left third over a darker scrim, the robot framed in the right part by hero.js == */
+@media (orientation: landscape) and (max-height: 500px) {
+  #hero {
+    --hero-pad-top: calc(var(--nav-h) + 10px);
+    --hero-pad-bottom: 12px;
+  }
+
+  .hero__inner {
+    gap: 14px;
+  }
+
+  .hero__copy {
+    gap: 10px;
+    max-width: none;
+  }
+
+  .hero__eyebrow {
+    display: none;
+  }
+
+  .hero__title {
+    font-size: clamp(48px, 8.4vw, 76px);
+  }
+
+  .hero__tagline {
+    max-width: 26ch;
+    font-size: 16px;
+    line-height: 1.3;
+  }
+
+  .hero__ctas {
+    gap: 8px;
+    margin-top: 2px;
+  }
+
+  .hero__ctas .btn {
+    min-height: 40px;
+    padding: 0 16px;
+    font-size: 14px;
+  }
+
+  .hero__stats {
+    max-width: none;
+  }
+
+  .hero__stat {
+    padding: 10px 12px 0 0;
+  }
+
+  .hero__stat + .hero__stat {
+    padding-left: 12px;
+  }
+
+  .hero__stat + .hero__stat::before {
+    left: 12px;
+  }
+
+  .hero__stat dt {
+    font-size: 11.5px;
+    letter-spacing: 0.1em;
+  }
+
+  .hero__stat dd {
+    margin-top: 6px;
+  }
+
+  .hero__num {
+    font-size: 22px;
+  }
+
+  .hero__unit {
+    font-size: 11px;
+  }
+
+  .hero__scrim {
+    background:
+      linear-gradient(90deg, rgba(7, 8, 11, 0.85) 0%, rgba(7, 8, 11, 0.6) 30%, transparent 55%),
+      linear-gradient(0deg, rgba(7, 8, 11, 0.9) 0%, rgba(7, 8, 11, 0.45) 20%, transparent 38%);
+  }
+
+  .hero__hud {
+    top: calc(var(--nav-h) + 6px);
+  }
+
+  .hero__scroll {
+    display: none;
+  }
+}

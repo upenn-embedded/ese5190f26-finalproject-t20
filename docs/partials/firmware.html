@@ -1,0 +1,350 @@
+<div class="glow glow--pink" style="--glow-size: 720px; top: 4%; left: -20%; --glow-opacity: 0.16" aria-hidden="true"></div>
+<div class="glow glow--blue" style="--glow-size: 640px; top: 48%; right: -18%; --glow-opacity: 0.12" aria-hidden="true"></div>
+
+<div class="container accent-pink">
+  <header class="section-head">
+    <p class="eyebrow" data-reveal="fade"><span class="eyebrow__index">05</span> Firmware</p>
+    <h2 id="firmware-title" class="section-title reveal-lines"><span class="line"><span>One hundred</span></span> <span class="line"><span class="text-gradient">decisions a second.</span></span></h2>
+    <p class="lead" data-reveal>Bare metal C on an AVR128DB48, written at the register level and built with Microchip XC8. Every 10 ms it reads both wheels, updates where it thinks it is, and sets both motors.</p>
+  </header>
+
+  <!-- One tick -->
+  <div class="fw-tick glass panel" data-reveal="fade" data-fw-tick>
+    <header class="fw-block-head">
+      <div>
+        <h3 class="fw-h3">Inside one tick</h3>
+        <p class="fw-sub">TCB0 interrupts every 40000 clock cycles, which is 10 ms at 4 MHz, and bumps a counter. The loop waits for it to change, then runs these steps in order.</p>
+      </div>
+      <div class="fw-tick__ctrl">
+        <span class="tag tag--sim" data-fw-slow hidden>Slowed 25 times</span>
+        <button type="button" class="btn btn--ghost btn--sm fw-pause" data-fw-tick-play data-state="playing" hidden><span data-label>Pause</span></button>
+      </div>
+    </header>
+
+    <div class="fw-track" role="img" aria-label="Timeline of one 10 ms control tick. Read encoders, odometry, control and motors run first. On every 20th tick the 34 byte pose packet follows and takes about 2.95 ms. The rest of the tick is spent waiting for the next interrupt.">
+      <div class="fw-ruler" aria-hidden="true"><span class="fw-ruler__mark" style="--x: 0%"><span>0</span></span><span class="fw-ruler__mark" style="--x: 10%"><span>1</span></span><span class="fw-ruler__mark" style="--x: 20%"><span>2</span></span><span class="fw-ruler__mark" style="--x: 30%"><span>3</span></span><span class="fw-ruler__mark" style="--x: 40%"><span>4</span></span><span class="fw-ruler__mark" style="--x: 50%"><span>5</span></span><span class="fw-ruler__mark" style="--x: 60%"><span>6</span></span><span class="fw-ruler__mark" style="--x: 70%"><span>7</span></span><span class="fw-ruler__mark" style="--x: 80%"><span>8</span></span><span class="fw-ruler__mark" style="--x: 90%"><span>9</span></span><span class="fw-ruler__mark" style="--x: 100%"><span>10 ms</span></span></div>
+      <div class="fw-lane" aria-hidden="true">
+        <span class="fw-irq" title="TCB0 compare interrupt"></span>
+        <div class="fw-block fw-block--read" data-step="1" style="--x: 2.00%; --w: 5.60%"><span class="fw-block__n mono">1</span></div><div class="fw-block fw-block--odo" data-step="2" style="--x: 8.20%; --w: 5.60%"><span class="fw-block__n mono">2</span></div><div class="fw-block fw-block--ctrl" data-step="3" style="--x: 14.40%; --w: 5.60%"><span class="fw-block__n mono">3</span></div><div class="fw-block fw-block--motor" data-step="4" style="--x: 20.60%; --w: 5.60%"><span class="fw-block__n mono">4</span></div><div class="fw-block fw-block--pose" data-step="5" style="--x: 26.80%; --w: 29.51%"><span class="fw-block__n mono">5</span><span class="fw-block__label">pose, 2.95 ms</span></div>
+        <div class="fw-idle" style="--x: 56.31%"><span>wait for the next tick</span></div>
+        <span class="fw-playhead" data-fw-playhead></span>
+      </div>
+      <div class="fw-dots" aria-hidden="true"><span class="fw-dots__label mono">tick <span data-fw-tickn>20</span> of 20</span><span class="fw-dots__row"><span class="fw-dot"></span><span class="fw-dot"></span><span class="fw-dot"></span><span class="fw-dot"></span><span class="fw-dot"></span><span class="fw-dot"></span><span class="fw-dot"></span><span class="fw-dot"></span><span class="fw-dot"></span><span class="fw-dot"></span><span class="fw-dot"></span><span class="fw-dot"></span><span class="fw-dot"></span><span class="fw-dot"></span><span class="fw-dot"></span><span class="fw-dot"></span><span class="fw-dot"></span><span class="fw-dot"></span><span class="fw-dot"></span><span class="fw-dot fw-dot--pose"></span></span><span class="fw-dots__hint">pose on the 20th</span></div>
+    </div>
+
+    <ol class="fw-steps">
+          <li class="fw-step fw-step--read" data-step="1">
+            <span class="fw-step__n mono">1</span>
+            <span class="fw-step__name">Read encoders</span>
+            <code class="fw-step__code">ATOMIC_BLOCK</code>
+            <span class="fw-step__body">Copy both encoder counts and zero them with interrupts held off.</span>
+          </li>
+          <li class="fw-step fw-step--odo" data-step="2">
+            <span class="fw-step__n mono">2</span>
+            <span class="fw-step__name">Odometry</span>
+            <code class="fw-step__code">update_state()</code>
+            <span class="fw-step__body">Turn the counts into wheel travel and move the pose estimate.</span>
+          </li>
+          <li class="fw-step fw-step--ctrl" data-step="3">
+            <span class="fw-step__n mono">3</span>
+            <span class="fw-step__name">Control</span>
+            <code class="fw-step__code">seek_to_target()</code>
+            <span class="fw-step__body">Pick wheel speeds toward the current target. Check arrival, the 45 s timeout and the stall window.</span>
+          </li>
+          <li class="fw-step fw-step--motor" data-step="4">
+            <span class="fw-step__n mono">4</span>
+            <span class="fw-step__name">Motors</span>
+            <code class="fw-step__code">set_left_motor_speed()</code>
+            <span class="fw-step__body">Turn each speed into an 8 bit PWM duty and set the direction pins.</span>
+          </li>
+          <li class="fw-step fw-step--pose" data-step="5">
+            <span class="fw-step__n mono">5</span>
+            <span class="fw-step__name">Pose packet</span>
+            <code class="fw-step__code">uart_publish_pose()</code>
+            <span class="fw-step__body">Every 20th tick, send the 34 byte pose packet to the ESP32.</span>
+          </li>
+    </ol>
+    <p class="caption fw-tick__cap">Steps 1 to 4 are drawn in order, not to scale. The pose packet is to scale: 34 bytes at 115200 baud take about 2.95 ms, and the AVR waits for each byte to go out.</p>
+  </div>
+
+  <!-- State machine -->
+  <div class="fw-states glass panel" data-reveal="fade" data-fw-states>
+    <div class="fw-states__main">
+      <header class="fw-block-head">
+        <div>
+          <h3 class="fw-h3">Three states, three heroes</h3>
+          <p class="fw-sub">The main loop is a small state machine. Every state has its own full screen picture on the LCD. Tap a state to see it.</p>
+        </div>
+      </header>
+      <div class="fw-sm" data-fw-sm>
+        <svg class="fw-sm__svg fw-sm__svg--h" viewBox="0 0 900 400" aria-hidden="true">
+        <g class="fw-edge fw-edge--to-seeking" data-edge="0-1">
+          <path class="fw-edge__line" d="M205 137 C235 57, 365 57, 395 137"/>
+          <path class="fw-edge__head" d="M395 137 L387.3 129.2 L395.7 126 Z"/>
+          <text class="fw-edge__label" x="300" y="65" text-anchor="middle" font-size="19"><tspan x="300" dy="0">route received</tspan></text>
+        </g>
+        <g class="fw-edge fw-edge--to-pushing" data-edge="1-2">
+          <path class="fw-edge__line" d="M505 137 C535 57, 665 57, 695 137"/>
+          <path class="fw-edge__head" d="M695 137 L687.3 129.2 L695.7 126 Z"/>
+          <text class="fw-edge__label" x="600" y="65" text-anchor="middle" font-size="19"><tspan x="600" dy="0">at a CAPTURE target</tspan></text>
+        </g>
+        <g class="fw-edge fw-edge--to-seeking" data-edge="2-1">
+          <path class="fw-edge__line" d="M695 223 C665 293, 535 293, 505 223"/>
+          <path class="fw-edge__head" d="M505 223 L513.1 230.5 L504.8 234 Z"/>
+          <text class="fw-edge__label" x="600" y="299" text-anchor="middle" font-size="19"><tspan x="600" dy="0">at a RELEASE target</tspan></text>
+        </g>
+        <g class="fw-edge fw-edge--to-waiting" data-edge="1-0">
+          <path class="fw-edge__line" d="M395 223 C365 293, 235 293, 205 223"/>
+          <path class="fw-edge__head" d="M205 223 L213.1 230.5 L204.8 234 Z"/>
+          <text class="fw-edge__label" x="300" y="299" text-anchor="middle" font-size="19"><tspan x="300" dy="0">route done, timeout</tspan><tspan x="300" dy="21.25">or stall</tspan></text>
+        </g>
+        <g class="fw-edge fw-edge--to-waiting" data-edge="2-0">
+          <path class="fw-edge__line" d="M770 223 C790 413, 110 413, 130 223"/>
+          <path class="fw-edge__head" d="M130 223 L133.4 233.5 L124.5 232.5 Z"/>
+          <text class="fw-edge__label" x="450" y="391" text-anchor="middle" font-size="19"><tspan x="450" dy="0">route done</tspan></text>
+        </g>
+      </svg>
+        <svg class="fw-sm__svg fw-sm__svg--v" viewBox="0 0 400 780" aria-hidden="true">
+        <g class="fw-edge fw-edge--to-seeking" data-edge="0-1">
+          <path class="fw-edge__line" d="M178 156 C178 216, 178 284, 178 344"/>
+          <path class="fw-edge__head" d="M178 344 L173.5 334 L182.5 334 Z"/>
+          <text class="fw-edge__label" x="164" y="255" text-anchor="end" font-size="17"><tspan x="164" dy="0">route</tspan><tspan x="164" dy="21.25">received</tspan></text>
+        </g>
+        <g class="fw-edge fw-edge--to-waiting" data-edge="1-0">
+          <path class="fw-edge__line" d="M222 344 C222 284, 222 216, 222 156"/>
+          <path class="fw-edge__head" d="M222 156 L226.5 166 L217.5 166 Z"/>
+          <text class="fw-edge__label" x="236" y="238" text-anchor="start" font-size="17"><tspan x="236" dy="0">done, timeout</tspan><tspan x="236" dy="21.25">or stall</tspan></text>
+        </g>
+        <g class="fw-edge fw-edge--to-pushing" data-edge="1-2">
+          <path class="fw-edge__line" d="M178 436 C178 496, 178 564, 178 624"/>
+          <path class="fw-edge__head" d="M178 624 L173.5 614 L182.5 614 Z"/>
+          <text class="fw-edge__label" x="164" y="518" text-anchor="end" font-size="17"><tspan x="164" dy="0">at a</tspan><tspan x="164" dy="21.25">CAPTURE</tspan></text>
+        </g>
+        <g class="fw-edge fw-edge--to-seeking" data-edge="2-1">
+          <path class="fw-edge__line" d="M222 624 C222 564, 222 496, 222 436"/>
+          <path class="fw-edge__head" d="M222 436 L226.5 446 L217.5 446 Z"/>
+          <text class="fw-edge__label" x="236" y="518" text-anchor="start" font-size="17"><tspan x="236" dy="0">at a</tspan><tspan x="236" dy="21.25">RELEASE</tspan></text>
+        </g>
+        <g class="fw-edge fw-edge--to-waiting" data-edge="2-0">
+          <path class="fw-edge__line" d="M85 670 C8 670, 8 110, 85 110"/>
+          <path class="fw-edge__head" d="M85 110 L75 114.5 L75 105.5 Z"/>
+          <text class="fw-edge__label" x="26" y="390" text-anchor="middle" font-size="17" transform="rotate(-90 26 390)"><tspan x="26" dy="0">route done</tspan></text>
+        </g>
+      </svg>
+        <div class="fw-sm__nodes" role="group" aria-label="Robot states">
+        <button type="button" class="fw-state" data-state="0" style="--state-rgb: var(--blue-rgb)" aria-pressed="true">
+          <span class="fw-state__name mono">WAITING</span>
+          <span class="fw-state__who">Bubbles <span class="fw-state__op mono">op 0</span></span>
+        </button>
+        <button type="button" class="fw-state" data-state="1" style="--state-rgb: var(--pink-rgb)" aria-pressed="false">
+          <span class="fw-state__name mono">SEEKING</span>
+          <span class="fw-state__who">Blossom <span class="fw-state__op mono">op 1</span></span>
+        </button>
+        <button type="button" class="fw-state" data-state="2" style="--state-rgb: var(--green-rgb)" aria-pressed="false">
+          <span class="fw-state__name mono">PUSHING</span>
+          <span class="fw-state__who">Buttercup <span class="fw-state__op mono">op 2</span></span>
+        </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="fw-states__side">
+      <div class="fw-lcd" data-fw-lcd style="--state-rgb: var(--blue-rgb)">
+        <div class="fw-lcd__board">
+          <span class="fw-lcd__hole" aria-hidden="true"></span><span class="fw-lcd__hole" aria-hidden="true"></span><span class="fw-lcd__hole" aria-hidden="true"></span><span class="fw-lcd__hole" aria-hidden="true"></span>
+          <div class="fw-lcd__glass">
+            <img class="fw-lcd__img is-on" data-fw-lcd-img src="assets/lcd/waiting.png" width="128" height="160" alt="Pixel art of Bubbles standing on grass on a light blue background, with the word WAITING above her." decoding="async" loading="lazy" />
+          </div>
+          <div class="fw-lcd__foot" aria-hidden="true"><span class="fw-lcd__silk mono">ST7735R  128 × 160</span><span class="fw-lcd__pins"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+        </div>
+      </div>
+      <p class="fw-lcd__src"><span class="chip chip--mono">Decoded from the firmware</span></p>
+      <div class="fw-infos" aria-live="polite">
+          <div class="fw-info" data-info="0" style="--state-rgb: var(--blue-rgb)">
+            <p class="fw-info__kicker mono"><span class="fw-info__dot" aria-hidden="true"></span>WAITING · op 0 · Bubbles</p>
+            <h4 class="fw-info__title">Listening for a route</h4>
+            <p class="fw-info__body">Blocks on the UART until a full route arrives. The AVR hunts for A5 5A C3 3D one byte at a time, reads every command, and moves on only if the whole route checks out. A bad route is dropped and it keeps waiting.</p>
+          </div>
+          <div class="fw-info" data-info="1" style="--state-rgb: var(--pink-rgb)" hidden>
+            <p class="fw-info__kicker mono"><span class="fw-info__dot" aria-hidden="true"></span>SEEKING · op 1 · Blossom</p>
+            <h4 class="fw-info__title">Driving to the next target</h4>
+            <p class="fw-info__body">Turns in place to face each GO_TO target, then drives straight at up to 4 cm/s. It backs up when that needs less turning, except toward a CAPTURE target. Arriving at CAPTURE switches to PUSHING.</p>
+          </div>
+          <div class="fw-info" data-info="2" style="--state-rgb: var(--green-rgb)" hidden>
+            <p class="fw-info__kicker mono"><span class="fw-info__dot" aria-hidden="true"></span>PUSHING · op 2 · Buttercup</p>
+            <h4 class="fw-info__title">Pushing to the drop point</h4>
+            <p class="fw-info__body">Moves forward only, at up to 7 cm/s, with turns capped at 3 cm/s at the wheels. Arriving at the RELEASE target switches back to SEEKING for the next object, or to WAITING when the route is done.</p>
+          </div>
+      </div>
+      <p class="fw-lcd__note">Each picture is 128 by 160 RGB565, run length encoded in flash. All three fit in 50907 bytes, 41 percent of their raw size, and the screen redraws only between commands while the motors are stopped.</p>
+    </div>
+    <div class="fw-run" data-fw-run hidden>
+      <div class="fw-run__map"><canvas class="fw-run__canvas" data-fw-map aria-hidden="true"></canvas></div>
+      <div class="fw-run__text">
+        <p class="fw-run__head"><span class="tag tag--sim">Simulation</span><button type="button" class="btn btn--ghost btn--sm fw-follow" data-fw-follow hidden>Follow the run</button></p>
+        <p class="fw-run__status mono" data-fw-status>Waiting for a route</p>
+        <p class="fw-run__note">The firmware logic from main.c driving a route the app planned for one box. Wheels are ideal here, real ones slip.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Controller -->
+  <header class="fw-part-head">
+    <h3 class="fw-h3 fw-h3--lg" data-reveal>Turn, then drive.</h3>
+    <p class="fw-sub fw-sub--lg" data-reveal>For each GO_TO target the controller turns in place until it faces the target, then drives straight with a small, bounded steering correction. Distances and headings come from odometry, wheel speeds go out as PWM.</p>
+  </header>
+
+  <details class="fold fw-fold" data-fold="mobile">
+    <summary>Turn rule, speed rule and fault checks</summary>
+  <div class="fw-ctrl" data-reveal-stagger="90">
+    <figure class="fw-card glass" data-reveal>
+      <figcaption class="fw-card__head">
+        <span class="fw-card__kicker mono">Hysteresis</span>
+        <span class="fw-card__title">Two thresholds, no wobble</span>
+      </figcaption>
+      <svg class="fw-chart" viewBox="0 0 380 210" role="img" aria-labelledby="fw-hyst-desc">
+            <path d="M30 150 v6 H63 v-6" class="fw-chart__bracket"/>
+            <line x1="30" x2="360" y1="176" y2="176" class="fw-chart__grid fw-chart__grid--base"/>
+            <line x1="30" x2="30" y1="172" y2="180" class="fw-chart__grid fw-chart__grid--base"/><text x="30" y="196" text-anchor="middle" class="fw-chart__tick">0</text><line x1="63" x2="63" y1="172" y2="180" class="fw-chart__grid fw-chart__grid--base"/><text x="63" y="196" text-anchor="middle" class="fw-chart__tick">0.035</text><line x1="124.3" x2="124.3" y1="172" y2="180" class="fw-chart__grid fw-chart__grid--base"/><text x="124.3" y="196" text-anchor="middle" class="fw-chart__tick">0.10</text><line x1="275.1" x2="275.1" y1="172" y2="180" class="fw-chart__grid fw-chart__grid--base"/><text x="275.1" y="196" text-anchor="middle" class="fw-chart__tick">0.26</text><line x1="360" x2="360" y1="172" y2="180" class="fw-chart__grid fw-chart__grid--base"/><text x="360" y="196" text-anchor="middle" class="fw-chart__tick">0.35</text>
+            <line x1="124.3" x2="124.3" y1="62" y2="142" class="fw-chart__guide"/>
+            <line x1="275.1" x2="275.1" y1="62" y2="142" class="fw-chart__guide"/>
+            <path d="M360 62 H124.3" class="fw-chart__line fw-chart__line--turn"/>
+            <path d="M124.3 62 V142" class="fw-chart__line fw-chart__line--turn"/>
+            <path d="M30 142 H275.1" class="fw-chart__line fw-chart__line--drive"/>
+            <path d="M275.1 142 V62" class="fw-chart__line fw-chart__line--drive"/>
+            <path d="M222.2 62 l9 -5 v10 Z" class="fw-chart__arrow fw-chart__arrow--turn"/>
+            <path d="M124.3 108 l-5 -9 h10 Z" class="fw-chart__arrow fw-chart__arrow--turn"/>
+            <path d="M225.7 142 l-9 -5 v10 Z" class="fw-chart__arrow fw-chart__arrow--drive"/>
+            <path d="M275.1 96 l-5 9 h10 Z" class="fw-chart__arrow fw-chart__arrow--drive"/>
+            <text x="360" y="50" text-anchor="end" class="fw-chart__label">Turn in place</text>
+            <text x="30" y="118" class="fw-chart__label">Drive straight</text>
+            <text x="69" y="160" class="fw-chart__note">no steering</text>
+            <text x="360" y="216" text-anchor="end" class="fw-chart__axis">heading error, rad</text>
+          </svg>
+      <p class="fw-card__body" id="fw-hyst-desc">It turns until the heading error is 0.1 rad or less, then drives. It only stops to turn again if the error grows past 0.26 rad. Below 0.035 rad, about 2 degrees, it does not steer at all.</p>
+    </figure>
+
+    <figure class="fw-card glass" data-reveal>
+      <figcaption class="fw-card__head">
+        <span class="fw-card__kicker mono">Speed rule</span>
+        <span class="fw-card__title">Slow down near the target</span>
+      </figcaption>
+      <svg class="fw-chart" data-fw-speed viewBox="0 0 380 240" role="img" aria-labelledby="fw-speed-desc">
+            <rect x="46" y="30" width="98.1" height="170" class="fw-chart__band"/>
+            <text x="54" y="46" class="fw-chart__note">push steps</text>
+            <text x="54" y="60" class="fw-chart__note">5 cm or less</text>
+            <line x1="46" x2="360" y1="200" y2="200" class="fw-chart__grid fw-chart__grid--base"/><text x="36" y="204" text-anchor="end" class="fw-chart__tick">0</text><line x1="46" x2="360" y1="157.5" y2="157.5" class="fw-chart__grid"/><text x="36" y="161.5" text-anchor="end" class="fw-chart__tick">2</text><line x1="46" x2="360" y1="115" y2="115" class="fw-chart__grid"/><text x="36" y="119" text-anchor="end" class="fw-chart__tick">4</text><line x1="46" x2="360" y1="72.5" y2="72.5" class="fw-chart__grid"/><text x="36" y="76.5" text-anchor="end" class="fw-chart__tick">6</text><line x1="46" x2="360" y1="30" y2="30" class="fw-chart__grid"/><text x="36" y="34" text-anchor="end" class="fw-chart__tick">8</text><text x="46" y="218" text-anchor="middle" class="fw-chart__tick">0</text><text x="124.5" y="218" text-anchor="middle" class="fw-chart__tick">4</text><text x="203" y="218" text-anchor="middle" class="fw-chart__tick">8</text><text x="281.5" y="218" text-anchor="middle" class="fw-chart__tick">12</text><text x="360" y="218" text-anchor="middle" class="fw-chart__tick">16</text>
+            <polyline points="46,140.5 183.4,140.5 242.3,115 360,115" class="fw-chart__line fw-chart__line--seek"/>
+            <polyline points="46,140.5 155.9,140.5 320.8,51.3 360,51.3" class="fw-chart__line fw-chart__line--push"/>
+            <text x="360" y="106" text-anchor="end" class="fw-chart__label">Seek, 4.0 max</text>
+            <text x="360" y="42.3" text-anchor="end" class="fw-chart__label">Push, 7.0 max</text>
+            <text x="360" y="236" text-anchor="end" class="fw-chart__axis">distance to target, cm</text>
+            <text x="36" y="14" text-anchor="end" class="fw-chart__axis">cm/s</text>
+            <g class="fw-chart__cursor" data-cursor opacity="0">
+              <line y1="30" y2="200" x1="0" x2="0" class="fw-chart__xhair"/>
+              <circle r="4.5" class="fw-chart__dot fw-chart__dot--seek" data-dot="seek"/>
+              <circle r="4.5" class="fw-chart__dot fw-chart__dot--push" data-dot="push"/>
+            </g>
+            <rect x="46" y="30" width="314" height="170" fill="transparent" data-hit/>
+          </svg>
+      <p class="fw-card__readout mono" data-fw-speed-read aria-hidden="true">Hover or tap the chart</p>
+      <p class="fw-card__body" id="fw-speed-desc">Seek speed is 0.4 times the distance, between 2.8 and 4.0 cm/s. Push speed is 0.5 times the distance, between 2.8 and 7.0 cm/s. Push targets from the planner are at most 5 cm apart, so pushes run near the 2.8 cm/s floor.</p>
+    </figure>
+
+    <div class="fw-card fw-card--faults glass" data-reveal>
+      <div class="fw-card__head">
+        <span class="fw-card__kicker mono">Faults</span>
+        <span class="fw-card__title">Knows when to quit</span>
+      </div>
+      <div class="fw-fault">
+        <p class="fw-fault__num"><span>45</span><span class="fw-fault__unit">s</span></p>
+        <p class="fw-fault__text">The longest a single seek move may take.</p>
+      </div>
+      <div class="fw-fault">
+        <p class="fw-fault__num"><span>20</span><span class="fw-fault__unit">counts in 1.5 s</span></p>
+        <p class="fw-fault__text">If both wheels together move less than this, the robot is stuck.</p>
+      </div>
+      <p class="fw-card__body">Either one stops the motors, drops the rest of the route and returns to WAITING. Pushing has no timeout or stall check yet.</p>
+    </div>
+  </div>
+  </details>
+
+  <!-- Odometry -->
+  <header class="fw-part-head">
+    <h3 class="fw-h3 fw-h3--lg" data-reveal>Where am I?</h3>
+    <p class="fw-sub fw-sub--lg" data-reveal>Pose comes from the wheels alone. The difference between the wheels gives the turn, their average gives the distance. These are the exact equations in main.c and motor.c.</p>
+  </header>
+
+  <div class="fw-odo">
+    <details class="fold fw-fold fw-fold--eqs" data-fold="mobile">
+      <summary>Odometry and wheel speed equations</summary>
+    <div class="fw-eqs glass panel" data-reveal>
+      <p class="fw-eqs__group mono">Odometry, every tick</p>
+      <div class="eq">
+        <div class="eq__math"><i>d</i><sub>L</sub>, <i>d</i><sub>R</sub><span class="eq__op">=</span><span class="frac"><span><i>n</i></span><span><span class="k" title="Encoder counts per wheel turn, INTERRUPTS_PER_WHEEL_ROTATION in motor.h">1220</span></span></span><span class="eq__op">·</span>π<span class="eq__op">·</span><span class="k" title="Wheel diameter, WHEEL_DIAMETER_CM in constants.h">6.5 cm</span></div>
+        <p class="eq__note">Wheel travel this tick from <i>n</i> encoder counts. One count is about 0.17 mm.</p>
+      </div>
+      <div class="eq">
+        <div class="eq__math"><i>d</i><sub>c</sub><span class="eq__op">=</span><span class="frac"><span><i>d</i><sub>L</sub> + <i>d</i><sub>R</sub></span><span>2</span></span><span class="eq__gap"></span>Δθ<span class="eq__op">=</span><span class="frac"><span><i>d</i><sub>L</sub> − <i>d</i><sub>R</sub></span><span><span class="k" title="Wheel spacing, WHEEL_CENTER_SPACING_CM in constants.h">20 cm</span></span></span></div>
+        <p class="eq__note">Center travel, and the turn. Positive heading turns clockwise on the board.</p>
+      </div>
+      <div class="eq">
+        <div class="eq__math eq__math--stack">
+          <span><i>x</i><span class="eq__op">←</span><i>x</i> + <i>d</i><sub>c</sub> cos(θ + <span class="frac frac--sm"><span>Δθ</span><span>2</span></span>)</span>
+          <span><i>y</i><span class="eq__op">←</span><i>y</i> + <i>d</i><sub>c</sub> sin(θ + <span class="frac frac--sm"><span>Δθ</span><span>2</span></span>)</span>
+          <span>θ<span class="eq__op">←</span>wrap(θ + Δθ)</span>
+        </div>
+        <p class="eq__note">Move along the average heading of the tick, then wrap θ into ±π.</p>
+      </div>
+      <p class="fw-eqs__group mono">Wheel speeds</p>
+      <div class="eq">
+        <div class="eq__math eq__math--stack">
+          <span><i>v</i><sub>L</sub><span class="eq__op">=</span><i>v</i> + ω · <span class="k" title="Half the wheel spacing">10 cm</span></span>
+          <span><i>v</i><sub>R</sub><span class="eq__op">=</span><i>v</i> − ω · <span class="k" title="Half the wheel spacing">10 cm</span></span>
+        </div>
+        <p class="eq__note">Forward speed <i>v</i> and turn rate ω become two wheel speeds.</p>
+      </div>
+      <div class="eq">
+        <div class="eq__math">duty<span class="eq__op">=</span>min<span class="eq__paren">(</span>255, <span class="frac"><span>|<i>v</i>|</span><span><span class="k" title="Approximate loaded speed at full PWM, WHEEL_TOP_SPEED_CM_S in constants.h">20 cm/s</span></span></span> · 255<span class="eq__paren">)</span></div>
+        <p class="eq__note">Open loop: the sign of <i>v</i> picks the direction pins, the size sets an 8 bit duty on TCA1.</p>
+      </div>
+    </div>
+    </details>
+
+    <div class="fw-drive glass panel" data-reveal style="--reveal-delay: 120ms" data-fw-drive>
+      <header class="fw-drive__head">
+        <div>
+          <span class="tag tag--sim">Simulation</span>
+          <h4 class="fw-drive__title">Drive it yourself</h4>
+        </div>
+        <button type="button" class="btn btn--ghost btn--sm" data-fw-reset>Reset</button>
+      </header>
+      <div class="fw-drive__stage">
+        <canvas class="fw-drive__canvas" data-fw-drive-canvas aria-hidden="true"></canvas>
+        <p class="fw-drive__fallback">Interactive odometry needs JavaScript.</p>
+      </div>
+      <div class="fw-drive__controls">
+        <label class="fw-slider"><span class="fw-slider__top"><span>Left wheel</span><output class="mono" data-fw-out="l">0.0 cm/s</output></span><input type="range" min="-7" max="7" step="0.1" value="0" data-fw-wheel="l" aria-label="Left wheel speed" aria-valuetext="0.0 cm/s" /></label>
+        <label class="fw-slider"><span class="fw-slider__top"><span>Right wheel</span><output class="mono" data-fw-out="r">0.0 cm/s</output></span><input type="range" min="-7" max="7" step="0.1" value="0" data-fw-wheel="r" aria-label="Right wheel speed" aria-valuetext="0.0 cm/s" /></label>
+        <div class="segmented fw-presets" role="group" aria-label="Presets">
+          <button type="button" data-preset="straight" aria-pressed="false">Straight</button>
+          <button type="button" data-preset="arc" aria-pressed="false">Arc</button>
+          <button type="button" data-preset="spin" aria-pressed="false">Spin</button>
+          <button type="button" data-preset="stop" aria-pressed="true">Stop</button>
+        </div>
+      </div>
+      <dl class="fw-read mono" aria-live="off">
+        <div><dt>counts per tick</dt><dd data-fw-r="n">0 / 0</dd></div>
+        <div><dt>duty of 255</dt><dd data-fw-r="duty">0 / 0</dd></div>
+        <div><dt>Δθ per tick</dt><dd data-fw-r="dh">0.0 mrad</dd></div>
+        <div><dt>pose</dt><dd data-fw-r="pose">30.0, 32.0, 0.00</dd></div>
+      </dl>
+      <p class="fw-drive__note">Same odometry, 100 ticks a second, with whole encoder counts and 8 bit duties. Start pose (30, 32) cm, heading 0.</p>
+    </div>
+  </div>
+
+  <div class="callout callout--future fw-future" data-reveal>
+    <svg class="callout__icon" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3v4M10 13v4M3 10h4M13 10h4"/></svg>
+    <p><span class="tag tag--future">Next</span> <strong>Honest limits.</strong> Pose comes from the wheel encoders alone, so slip adds up over a long route. The proposal planned gyro fusion and a per wheel PI speed loop. The IMU was wired and passed its own test, but the final firmware does not read it, and wheel speed is set open loop from the PWM duty.</p>
+  </div>
+</div>

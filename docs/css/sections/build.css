@@ -1,0 +1,742 @@
+/* The real robot: two real demo videos, then four owner photos in two rows, then a photo viewer.
+   Videos carry a Video tag, photos a Photo tag. Renders elsewhere keep their Render tags. */
+
+#build {
+  padding-block: calc(var(--section-pad) * 0.72);
+}
+
+.bd {
+  position: relative;
+}
+
+.bd__glow {
+  --glow-size: 560px;
+  --glow-opacity: 0.2;
+  z-index: -1;
+}
+
+.bd-head {
+  margin-bottom: clamp(var(--space-5), 3vw, var(--space-6));
+}
+
+.bd-head__lead {
+  max-width: 58ch;
+}
+
+/* == videos == */
+.bd-videos {
+  display: grid;
+  gap: clamp(var(--space-5), 3vw, var(--space-6));
+}
+
+.bd-video {
+  margin: 0;
+  min-width: 0;
+}
+
+.bd-video__frame {
+  position: relative;
+  aspect-ratio: var(--ar, 16 / 9);
+  overflow: hidden;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-xl);
+  background: #000;
+  box-shadow:
+    var(--shadow-2),
+    0 40px 120px -40px rgba(var(--pink-rgb), 0.26),
+    0 30px 100px -50px rgba(var(--blue-rgb), 0.28);
+  isolation: isolate;
+}
+
+.bd-video--tall .bd-video__frame {
+  border-radius: var(--r-lg);
+}
+
+.bd-video__poster img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform var(--dur-4) var(--ease-out), filter var(--dur-3) ease;
+}
+
+/* A soft shade at the top and bottom keeps the tag and the note readable on bright footage */
+.bd-video__frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(to bottom, rgba(7, 8, 11, 0.45), transparent 22%),
+    linear-gradient(to top, rgba(7, 8, 11, 0.5), transparent 30%);
+  z-index: 1;
+}
+
+.bd-video.is-playing .bd-video__frame::after {
+  display: none;
+}
+
+.bd-video__tag {
+  position: absolute;
+  left: var(--space-4);
+  top: var(--space-4);
+  z-index: 3;
+  color: #ffc9c4;
+  border-color: rgba(255, 95, 86, 0.5);
+}
+
+.bd-video--tall .bd-video__tag {
+  left: var(--space-3);
+  top: var(--space-3);
+}
+
+.bd-video__play {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.bd-video__disc {
+  display: grid;
+  place-items: center;
+  width: clamp(64px, 7vw, 84px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  color: #fff;
+  background: rgba(7, 8, 11, 0.58);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  box-shadow:
+    0 14px 40px -10px rgba(0, 0, 0, 0.75),
+    0 0 0 8px rgba(255, 255, 255, 0.08),
+    0 0 40px rgba(var(--pink-rgb), 0.35);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  transition: transform var(--dur-3) var(--ease-out), background-color var(--dur-2) ease;
+}
+
+/* The push video poster has the cups at the top middle and the robot at the bottom middle, so the play control sits
+   over the empty floor at the upper right */
+.bd-video--wide .bd-video__play {
+  padding: 0 0 20% 56%;
+}
+
+.bd-video--tall .bd-video__disc {
+  width: 64px;
+}
+
+.bd-video__disc svg {
+  width: 42%;
+  height: 42%;
+  margin-left: 6%;
+}
+
+.bd-video__note {
+  padding: 5px 11px;
+  border-radius: var(--r-pill);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--text);
+  background: rgba(7, 8, 11, 0.62);
+  border: 1px solid var(--line-2);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.bd-video__play:hover .bd-video__disc {
+  background: rgba(7, 8, 11, 0.78);
+  transform: scale(1.07);
+}
+
+.bd-video__play:hover ~ .bd-video__poster img,
+.bd-video__frame:hover .bd-video__poster img {
+  transform: scale(1.02);
+  filter: brightness(1.06);
+}
+
+.bd-video__play:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -6px;
+  border-radius: inherit;
+}
+
+.bd-video__play:focus-visible .bd-video__disc {
+  transform: scale(1.07);
+}
+
+.bd-video__player {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #000;
+}
+
+.bd-video__cap {
+  margin-top: var(--space-3);
+  max-width: 70ch;
+  font-size: var(--step--1);
+  line-height: 1.5;
+  color: var(--text-3);
+}
+
+.bd-video__title {
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+.bd-video__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  margin-left: 4px;
+  color: var(--text-2);
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, 0.3);
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+
+.bd-video__link:hover {
+  color: var(--text);
+  text-decoration-color: currentColor;
+}
+
+.bd-videos__note {
+  margin: var(--space-4) 0 0;
+  font-family: var(--font-mono);
+  font-size: var(--step--2);
+  letter-spacing: 0.02em;
+  color: var(--text-3);
+}
+
+/* Wide screens: both videos in one row at the same height. Column shares follow the two aspect ratios
+   (16 / 9 and 1179 / 2556), so the frames line up top and bottom. */
+@media (min-width: 1100px) {
+  .bd-videos {
+    grid-template-columns: 1.7778fr 0.4613fr;
+    align-items: start;
+  }
+
+  .bd-video--tall .bd-video__cap {
+    font-size: var(--step--2);
+  }
+}
+
+/* Tablets: the push video full width, the app video beside its caption */
+@media (min-width: 600px) and (max-width: 1099px) {
+  .bd-video--tall {
+    display: grid;
+    grid-template-columns: minmax(0, 260px) minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-5);
+  }
+
+  .bd-video--tall .bd-video__cap {
+    margin-top: 0;
+  }
+}
+
+/* Phones: the app video stays narrow and centered so it never fills the whole screen */
+@media (max-width: 599px) {
+  .bd-video--tall {
+    width: min(100%, 250px);
+    margin-inline: auto;
+  }
+
+  .bd-video--tall .bd-video__cap {
+    text-align: center;
+  }
+
+  .bd-video__frame {
+    border-radius: var(--r-lg);
+  }
+
+  .bd-video__tag {
+    left: var(--space-3);
+    top: var(--space-3);
+  }
+
+  /* Too narrow for the note beside the cups: the play disc moves to the upper right corner of the floor and the note
+     sits in the lower right corner, still inside the same button */
+  .bd-video--wide .bd-video__play {
+    padding: 0 0 22% 64%;
+  }
+
+  .bd-video--wide .bd-video__disc {
+    width: 56px;
+  }
+
+  .bd-video--wide .bd-video__note {
+    position: absolute;
+    right: var(--space-3);
+    bottom: var(--space-3);
+    white-space: nowrap;
+  }
+}
+
+/* == photos == */
+.bd-photos {
+  margin-top: clamp(var(--space-7), 6vw, 96px);
+}
+
+.bd-photos__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-5);
+  margin-bottom: var(--space-5);
+}
+
+.bd-photos__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--step-2);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+.bd-photos__text {
+  margin: 0;
+  font-size: var(--step--1);
+  color: var(--text-3);
+}
+
+/* Each row splits its width by the photos' aspect ratios, so photos in a row share one height and none is cropped */
+.bd-row {
+  display: grid;
+  gap: clamp(12px, 1.6vw, 22px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bd-row + .bd-row {
+  margin-top: clamp(var(--space-5), 3vw, var(--space-6));
+}
+
+.bd-row--pair {
+  grid-template-columns: 1.1669fr 0.9450fr;
+}
+
+.bd-row--duo {
+  grid-template-columns: 1.1583fr 1.0879fr;
+}
+
+.bd-row > li {
+  min-width: 0;
+}
+
+.bd-card {
+  margin: 0;
+}
+
+.bd-card__open {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: var(--ar, 10 / 9);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-lg);
+  background: var(--bg-3);
+  box-shadow: var(--shadow-1);
+  cursor: zoom-in;
+  transition: border-color var(--dur-2) ease, transform var(--dur-3) var(--ease-out), box-shadow var(--dur-3) var(--ease-out);
+}
+
+.bd-card__open img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform var(--dur-4) var(--ease-out);
+}
+
+.bd-card__open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(to bottom, rgba(7, 8, 11, 0.35), transparent 18%);
+}
+
+.bd-card__open:hover {
+  border-color: rgba(var(--pink-rgb), 0.45);
+  box-shadow: var(--shadow-1), 0 18px 50px -20px rgba(var(--pink-rgb), 0.45);
+  transform: translateY(-3px);
+}
+
+.bd-card__open:hover img {
+  transform: scale(1.03);
+}
+
+.bd-card__open:focus-visible {
+  outline-offset: 3px;
+}
+
+.bd-card__tag {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  z-index: 1;
+}
+
+.bd-card__label {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  z-index: 1;
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  color: var(--text);
+  background: rgba(7, 8, 11, 0.62);
+  border: 1px solid var(--line-2);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.bd-card__zoom {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: var(--text);
+  background: rgba(7, 8, 11, 0.6);
+  border: 1px solid var(--line-2);
+  opacity: 0.85;
+}
+
+.bd-card__zoom svg {
+  width: 14px;
+  height: 14px;
+}
+
+.bd-card__cap {
+  margin-top: var(--space-3);
+  max-width: 62ch;
+  font-size: var(--step--1);
+  line-height: 1.5;
+  color: var(--text-3);
+}
+
+.bd-card__title {
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+/* Phones: the shell on and shell off pair stacks full width. The two side views stay side by side with short titles,
+   their sentences stay readable for screen readers and in the viewer. */
+@media (max-width: 599px) {
+  .bd-row--pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bd-row--pair .bd-card__open {
+    width: min(100%, 420px);
+    margin-inline: auto;
+  }
+
+  .bd-row--duo .bd-card__text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .bd-row--duo .bd-card__cap {
+    margin-top: var(--space-2);
+    text-align: center;
+  }
+
+  .bd-row--duo .bd-card__zoom {
+    display: none;
+  }
+
+  .bd-row--duo .bd-card__tag {
+    left: 6px;
+    top: 6px;
+  }
+}
+
+/* == photo viewer == */
+.bd-lightbox {
+  --lb-side: clamp(72px, 7vw, 120px);
+  --lb-top: 68px;
+  --lb-cap: 150px;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  overflow: hidden;
+}
+
+.bd-lightbox::backdrop {
+  background: rgba(4, 5, 7, 0.9);
+  -webkit-backdrop-filter: blur(18px) saturate(120%);
+  backdrop-filter: blur(18px) saturate(120%);
+}
+
+.bd-lightbox[open] {
+  animation: bd-lb-in 420ms var(--ease-out);
+}
+
+.bd-lightbox[open]::backdrop {
+  animation: bd-lb-fade 420ms ease;
+}
+
+@keyframes bd-lb-in {
+  from { opacity: 0; transform: scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes bd-lb-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.bd-lightbox__stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: var(--lb-top) var(--lb-side) clamp(20px, 4vh, 40px);
+  touch-action: pan-y pinch-zoom;
+}
+
+.bd-lightbox__figure {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  max-width: 100%;
+  max-height: 100%;
+  margin: 0;
+}
+
+.bd-lightbox__media {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  border-radius: var(--r-md);
+}
+
+/* The photo fits between the side buttons and above the caption, so nothing ever covers it */
+.bd-lightbox__media img {
+  display: block;
+  max-width: min(calc(100vw - 2 * var(--lb-side)), 1600px);
+  max-height: calc(100dvh - var(--lb-top) - var(--lb-cap));
+  width: auto;
+  height: auto;
+  border-radius: var(--r-md);
+  box-shadow: 0 40px 120px -30px rgba(0, 0, 0, 0.9);
+  cursor: zoom-in;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.bd-lightbox__media img.is-in {
+  animation: bd-lb-img 380ms var(--ease-out);
+}
+
+@keyframes bd-lb-img {
+  from { opacity: 0; transform: translateX(calc(var(--dir, 0) * 24px)); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Zoomed: the box keeps the fitted size and scrolls over a larger copy of the photo */
+.bd-lightbox__media.is-zoomed {
+  display: block;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-x pan-y;
+  cursor: grab;
+  box-shadow: 0 40px 120px -30px rgba(0, 0, 0, 0.9);
+  outline: 1px solid var(--line-2);
+}
+
+.bd-lightbox__media.is-zoomed.is-panning {
+  cursor: grabbing;
+}
+
+.bd-lightbox__media.is-zoomed img {
+  max-width: none;
+  max-height: none;
+  height: auto;
+  border-radius: 0;
+  box-shadow: none;
+  cursor: inherit;
+}
+
+.bd-lightbox__media.is-zoomed img.is-in {
+  animation: none;
+}
+
+.bd-lightbox__caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 14px;
+  max-width: 78ch;
+  margin: 0;
+  font-size: var(--step--1);
+  line-height: 1.5;
+  color: var(--text-2);
+  text-align: center;
+}
+
+.bd-lightbox__count {
+  font-family: var(--font-mono);
+  font-size: var(--step--2);
+  color: var(--text-3);
+}
+
+.bd-lightbox__btn {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 1px solid var(--line-2);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  transition: background-color var(--dur-2) ease, border-color var(--dur-2) ease;
+}
+
+.bd-lightbox__btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: var(--line-strong);
+}
+
+.bd-lightbox__btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.bd-lightbox__btn[aria-pressed='true'] {
+  background: rgba(var(--blue-rgb), 0.22);
+  border-color: rgba(var(--blue-rgb), 0.6);
+}
+
+.bd-lightbox__btn[aria-pressed='true'] .bd-lightbox__zoom-plus {
+  display: none;
+}
+
+.bd-lightbox__close {
+  top: 10px;
+  right: clamp(10px, 2vw, 24px);
+}
+
+.bd-lightbox__zoom {
+  top: 10px;
+  right: calc(clamp(10px, 2vw, 24px) + 58px);
+}
+
+/* The side buttons sit centered in the side gutters, clear of the photo */
+.bd-lightbox__prev,
+.bd-lightbox__next {
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.bd-lightbox__prev {
+  left: calc((var(--lb-side) - 48px) / 2);
+}
+
+.bd-lightbox__next {
+  right: calc((var(--lb-side) - 48px) / 2);
+}
+
+/* Phones: the photo uses the full width, the arrows move below it, swipe works too */
+@media (max-width: 699px) {
+  .bd-lightbox {
+    --lb-side: 10px;
+    --lb-top: 64px;
+    --lb-cap: 200px;
+  }
+
+  .bd-lightbox__stage {
+    padding-bottom: 80px;
+  }
+
+  .bd-lightbox__figure {
+    gap: var(--space-3);
+  }
+
+  .bd-lightbox__prev,
+  .bd-lightbox__next {
+    top: auto;
+    bottom: 18px;
+    transform: none;
+  }
+
+  .bd-lightbox__prev {
+    left: calc(50% - 60px);
+  }
+
+  .bd-lightbox__next {
+    right: calc(50% - 60px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bd-card__open:hover,
+  .bd-card__open:hover img,
+  .bd-video__frame:hover .bd-video__poster img,
+  .bd-video__play:hover .bd-video__disc {
+    transform: none;
+  }
+}
+
+/* The Real robot entry makes ten nav links. Between 1100px and 1279px they get slightly tighter padding so every
+   label stays on one line. Only the nav, only in that range. */
+@media (min-width: 1100px) and (max-width: 1279px) {
+  .nav__link {
+    padding: 0 9px;
+    white-space: nowrap;
+  }
+
+  .nav__link::after {
+    left: 9px;
+    right: 9px;
+  }
+}
