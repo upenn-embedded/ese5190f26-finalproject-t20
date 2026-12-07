@@ -12,7 +12,7 @@
 
 **GitHub Repository URL:** https://github.com/upenn-embedded/ese5190f26-finalproject-t20
 
-**GitHub Pages Website URL:** [for final submission]*
+**GitHub Pages Website URL:** https://upenn-embedded.github.io/ese5190f26-finalproject-t20/
 
 ## Final Project Proposal
 
@@ -241,8 +241,6 @@ Every part and spare is ordered right after approval, so nothing waits on the No
 
 Roles: M1 [Minwoo Park] handles motion and onboard path planning. M2 [Aliya Abedeen] handles sensing, calibration and safety. M3 [Kushal Garg] handles the phone web app, wireless transport, power and mechanics. Each low-level driver is reviewed by a second team member. All team members must be able to explain the AVR code, and the phone-side app must never hide the required embedded behavior.
 
-**This is the end of the Project Proposal section. The remaining sections will be filled out based on the milestone schedule.**
-
 ## Sprint Review #1
 
 **November 13, 2026**
@@ -253,7 +251,7 @@ This sprint focused on building the firmware and app components needed for our f
 
 With the basic control code in place, we added the sensor drivers and stopping logic. The ADC scans the four cliff inputs and the FSR divider, with the cliff braking logic inside the ADC interrupt so it does not depend on the main loop. The firmware keeps the motors locked at startup until the cliff inputs are valid and safe. We also added the STOP button handler and configured the LSM6DSOX driver for 104 Hz gyro sampling with a two second stationary bias calibration. These features are implemented in software and still need to be checked with the sensors connected.
 
-We also defined a packet containing one object's position and destination. The receiver checks its checksum before updating the stored coordinates and returns an ACK or NAK. A laptop script can send this packet through USB serial or a configured wireless bridge. The packet format and setup are described in the [upload protocol](firmware/PROTOCOL.md).
+We also defined a packet containing one object's position and destination. The receiver checks its checksum before updating the stored coordinates and returns an ACK or NAK. A laptop script can send this packet through USB serial or a configured wireless bridge. The packet format and setup are described in the [upload protocol](firmware/src/uart/PROTOCOL.md).
 
 On the app side, the prototype accepts a camera or library photo, lets the user adjust the tabletop boundary and detects objects within it. The user can then drag objects to new positions, undo changes and save the resulting layout. This establishes the interaction we need for assigning destinations, although converting those positions into board coordinates and sending them to the robot is still unfinished. The [app README](app/README.md) describes the current implementation.
 
@@ -263,7 +261,7 @@ Our hardware currently consists of the board and motor driver setup. We do not y
 
 The software checks provide a starting point for that work. The firmware builds for the AVR128DB48, and the nine available C test suites passed with address and undefined behavior sanitizers enabled. All 37 Python tests also passed. In 500 simulated motor cases using gains calculated from a simulated duty sweep, the longest settling time was 280 ms and the largest overshoot was 6%. Those results support the controller implementation, but the real motors will still need calibration and tuning.
 
-There is also an issue with the test setup that we need to resolve. The full `make test` command references a missing `firmware/test/test_commands.c` file, so the results above were obtained by selecting the existing C suites explicitly. The [firmware guide](firmware/README.md) contains the wiring and measurement procedures for the next stage of testing.
+There is also an issue with the test setup that we need to resolve. The full `make test` command references a missing `firmware/test/test_commands.c` file, so the results above were obtained by selecting the existing C suites explicitly. The [pin map](firmware/PINOUT.md) and the [test guide](firmware/tests/README.md) cover the wiring and measurement steps for the next stage of testing.
 
 The original Sprint 1 demonstration called for a 500 mm drive, an automatic stop at the board edge and one object coordinate received by the AVR. Those demonstrations remain pending. The app still needs perspective correction using the four corner markers, conversion to millimeters and a connection to the packet sender. We also have not yet measured sensor performance or wireless delivery on the hardware.
 
@@ -413,27 +411,109 @@ Another risk is position error. The robot has no outside position reference, so 
 
 ## Final Report
 
-Don't forget to make the GitHub pages public website!
-If you’ve never made a GitHub pages website before, you can follow this webpage (though, substitute your final project repository for the GitHub username one in the quickstart guide):  [https://docs.github.com/en/pages/quickstart](https://docs.github.com/en/pages/quickstart)
-
 ### 1. Video
+
+[![DeskDozer pushing two cups](docs/assets/photos/video-push-poster-1280.jpg)](https://www.youtube.com/watch?v=q12KEWNQSCA)
+
+**[Pushing two objects](https://www.youtube.com/watch?v=q12KEWNQSCA).** DeskDozer pushes a paper cup and a small white cup, one after the other, toward the spots we picked in the app.
+
+**[App demo](https://www.youtube.com/watch?v=w0UQLZMr3Ac).** A screen recording of the phone app, from the photo of the work area to the planned routes and the Send screen.
 
 ### 2. Images
 
+| Finished robot | Shell off |
+| :---: | :---: |
+| <img src="docs/assets/photos/shell-top-tight-1200.jpg" width="360" alt="DeskDozer in its printed shell, seen from above"> | <img src="docs/assets/photos/build-top-rot-1133.jpg" width="340" alt="Top view of the robot with the shell removed"> |
+| The printed shell, with the screen showing WAITING. | The open build, which is how the robot ran in the demo. The AVR Curiosity Nano and the ESP32-C3 share the breadboard at the front and the motor batteries sit at the back. |
+
+| Blade | Phone app |
+| :---: | :---: |
+| <img src="docs/assets/photos/build-three-quarter-1200.jpg" width="360" alt="The robot seen from the front right, showing the blade and its angled wings"> | <img src="docs/assets/photos/video-app-poster-660.jpg" width="165" alt="Path planning screen of the phone app"> |
+| The blade and its angled wings, seen from the front right. | A planned route and its GO_TO list. |
+
+The screen shows a different Powerpuff Girl for each state.
+
+| WAITING | SEEKING | PUSHING |
+| :---: | :---: | :---: |
+| <img src="docs/assets/lcd/waiting@8x.png" width="140" alt="Screen in the waiting state"> | <img src="docs/assets/lcd/seeking@8x.png" width="140" alt="Screen in the seeking state"> | <img src="docs/assets/lcd/pushing@8x.png" width="140" alt="Screen in the pushing state"> |
+
 ### 3. Results
+
+DeskDozer works in three steps. First you take a photo of the work area in the phone app. The app finds the tape at the corners (three blue squares and one red), outlines the objects with SAM 3 and lets you drag each one to where you want it. Next the app plans the whole job. It uses Theta\* to find a path to each object, checks that a straight push from there reaches the target, and turns the result into a list of GO_TO points. Last, it sends that list over Wi-Fi to an ESP32-C3, which checks it and forwards it over UART to the AVR128DB48. The AVR follows the route with a 100 Hz control loop that uses wheel encoder odometry and a heading controller, and shows its state on the screen. In the final demo it pushed two cups, one at a time.
+
+The code lives in three folders. [app/](app/) is the Expo phone app, [WebServer/](WebServer/) is the ESP32 Wi-Fi bridge and [firmware/](firmware/) is the bare metal C for the AVR. The UART packet format is in [PROTOCOL.md](firmware/src/uart/PROTOCOL.md).
+
+#### What changed from the proposal
+
+| Proposal | Final build |
+| --- | --- |
+| A\* planning on the AVR | Theta\* and push planning in the phone app |
+| User taps each object | SAM 3 finds the objects |
+| Encoders fused with a gyro | Encoders only |
+| PI speed loop on each wheel | Position and heading control, with wheel speed set from PWM duty |
+| Force, cliff and IR sensors, buzzer and buttons | Not in the final firmware |
+| N20 motors and 34 mm wheels | JGA25 gear motors and 65 mm wheels |
+| USB C power bank | 4 AA pack for the motors and a separate 9 V supply for the logic |
+| 1016 x 762 mm mat | 1200 x 1000 mm work area |
+| Checksum with ACK and NAK | Sync bytes and basic checks on the values, with no checksum or reply |
+| Four blocks, then return HOME | Two objects in the demo, no return HOME |
+
+Some of these were design choices. We moved planning to the phone, which has far more memory and speed than the AVR, and after the MVP we switched to stronger motors and bigger wheels so the robot could carry its weight and grip the floor. The rest came down to time. We had to reorder the motors and the IR sensor, the blade missed the MVP because of slow prints, and the sensor code we wrote on a separate firmware branch never got merged into the firmware that drives the robot.
+
+We ran out of time for the formal trials, so most rows below are not tested. In the tables, **Partly met** means we measured it and part of the requirement passed. **Not met** means the final build falls short of the requirement. **Changed** means we covered the goal a different way. **Not tested** means the feature is in the final build but we never ran the trial. **Dropped** means the feature is not in the final build.
 
 #### 3.1 Software Requirements Specification (SRS) Results
 
 | ID | Description | Validation Outcome |
 | -- | ----------- | ------------------ |
-|    |             |                    |
+| SRS-01 | Run the control task every 10 ms ± 1 ms | **Not tested.** The final firmware paces its control step from a 100 Hz timer tick, but we never timed it. An earlier firmware with a different timer design held all 6,146 idle periods between 9.980 and 10.018 ms on a bare Nano. |
+| SRS-02 | Wheel speed within ±10 % within 300 ms | **Dropped.** The final firmware sets wheel speed from PWM duty with no speed loop. |
+| SRS-03 | 500 mm drive within 15 mm, 90° turn within ±5° | **Not tested.** The robot follows routes with heading correction in the demo video, but we never ran the measured drive and turn trials. |
+| SRS-04 | Object positions within 30 mm, destinations within 20 mm | **Not tested.** The app rotates and crops the photo but does not correct perspective, and we never measured the error. |
+| SRS-05 | Answer each planning request within 2 s | **Partly met.** We ran the app's planner code on a laptop for ten layouts of four objects, two of them with one object walled in on purpose. All 40 requests were answered within 0.17 s and both walled in objects came back NO PATH. Over 600 more random requests the slowest took 0.4 s. Only 12 of the 38 objects we meant to be reachable got a route, though, because the planner tries one straight push and needs a lot of room around the robot. We did not time it on the phone. |
+| SRS-06 | Flag blade contact within 100 ms | **Dropped.** The force sensor is not in the final build. |
+| SRS-07 | Brake within 5 ms of a cliff reading | **Dropped.** The cliff sensors are not in the final firmware. |
+| SRS-08 | Four blocks placed and back HOME within 8 minutes, 8 of 10 trials | **Not met.** The final demo pushed two cups, and the robot does not return HOME. |
+| SRS-09 | ACK or NAK every task packet within 500 ms | **Not met.** The final route packet has no checksum and the AVR sends no reply. An earlier firmware did reply over USB on a bare Nano, with 100 of 100 ACKs within 13.9 ms and 20 of 20 NAKs. |
+| SRS-10 | App shows robot state within 1 s | **Changed.** The app does not show robot state. Instead the ESP32 serves a dashboard with the live pose, and the robot's own screen shows what it is doing. We did not measure the delay. |
+| SRS-11 | Stop and mark BLOCKED on overload or stall within 600 ms | **Not met.** With no force sensor, the robot stops the route if both wheels together move fewer than 20 encoder counts in 1.5 s, or if one move takes longer than 45 s. That window is longer than 600 ms, the check does not run while pushing, and nothing is marked BLOCKED. |
+| SRS-12 | Brake within 100 ms of the STOP button | **Dropped.** The final firmware has no button. |
+| SRS-13 | Send status at least every 500 ms during a run | **Not tested.** The AVR sends a pose packet every 200 ms while it moves, but we never captured it on a logic analyzer. |
 
 #### 3.2 Hardware Requirements Specification (HRS) Results
 
 | ID | Description | Validation Outcome |
 | -- | ----------- | ------------------ |
-|    |             |                    |
+| HRS-01 | Drive at 100 mm/s or faster | **Not tested.** At the MVP, five 1 m runs timed with a stopwatch gave 150 mm/s, but we replaced the motors and wheels after that and never timed the final robot. |
+| HRS-02 | Push the reference block at 60 mm/s or faster | **Not tested.** The firmware caps pushing at 70 mm/s and asks for about 28 mm/s during a planned push. We never timed a push at full speed. |
+| HRS-03 | Cliff lead distance of 35 mm or more | **Dropped.** There are no cliff sensors in the final build. |
+| HRS-04 | Blade 160 x 45 mm with a gap of 3 mm or less | **Not tested.** The final blade is a flat printed plate with angled wings, and we never measured it. |
+| HRS-05 | Force readings that do not overlap from 0 to 5 N | **Dropped.** The force sensor is not in the final build. |
+| HRS-06 | Forward distance within ±15 mm | **Dropped.** An ultrasonic module sits in the blade, but the firmware does not read it. |
+| HRS-07 | Heading drift of 1° or less in 30 s | **Dropped.** The IMU has a standalone test, but the final firmware does not use it. |
+| HRS-08 | 99 of 100 packets delivered at 3 m | **Not tested.** We never ran the Wi-Fi delivery test. At the MVP a logic analyzer showed the UART from the ESP32 to the AVR running at 115200 baud, but that was an older board and packet format. |
+| HRS-09 | 5 V rail between 4.75 and 5.25 V | **Not tested.** The power design changed to battery packs, and we never probed the rail under load. |
+| HRS-10 | Motors stay off during reset and boot | **Not tested.** The firmware sets both motor duties to zero at startup, but we never probed the outputs. |
+| HRS-11 | 30 minutes on one charge | **Not tested.** We never ran a timed battery test on the AA packs. |
+| HRS-12 | Fits within 165 x 220 x 110 mm | **Not met.** The robot is about 240 mm wide over the wheels because we moved to bigger wheels. Its length of about 210 mm fits. |
+| HRS-13 | Weighs 1.0 kg or less | **Not tested.** We never weighed the final robot. |
 
 ### 4. Conclusion
 
+We are proud that the whole system works on a real robot. You take a photo on a phone, drag the objects where you want them, and the robot pushes them there using our own C code that writes the AVR registers directly. The firmware uses no outside libraries. The app sends the photo to a hosted SAM 3 model to find the objects and then plans every push on a 1 cm grid.
+
+The biggest lesson was to test on the real robot early. Our first encoder numbers were wrong. With 2800 counts per wheel turn the robot drove 2.3 times too far, and with 1646 counts from the motor specs it turned 120° when we asked for 90°. Counting five wheel turns by hand gave the right value of 1220. Motor direction, encoder sign and heading drift on straight lines were the same kind of problem, and we only found them by testing on the floor.
+
+Our proposal was too ambitious for the time we had. Reordered parts and slow 3D prints meant our final motors, wheels and ESP32 board only went in after the MVP. We also wrote the sensor code on a separate branch and never merged it, so the safety sensors are not in the final build. Next time we would get a basic driving robot working first and then add one sensor at a time to the same code.
+
+The next steps are to bring back the cliff and force sensors, add a checksum and a reply to the route upload, show live status in the app, correct the photo's perspective, return HOME after the last object, and then run the formal SRS and HRS trials.
+
 ## References
+
+1. Microchip, [AVR128DB48 product page](https://www.microchip.com/en-us/product/AVR128DB48), with the AVR DB data sheet and the Curiosity Nano guide.
+2. Adafruit, [TB6612FNG dual motor driver breakout](https://www.adafruit.com/product/2448).
+3. Adafruit, [1.8" ST7735R TFT display guide](https://learn.adafruit.com/1-8-tft-display).
+4. Roboflow, [SAM 3 hosted API](https://docs.roboflow.com/).
+5. A. Nash, K. Daniel, S. Koenig and A. Felner, "Theta\*: Any-Angle Path Planning on Grids," AAAI 2007.
+6. Espressif, [Arduino core for the ESP32](https://github.com/espressif/arduino-esp32), used for the SparkFun Pro Micro ESP32-C3 bridge.
+7. [Expo](https://docs.expo.dev/) and [React Native](https://reactnative.dev/), used for the phone app.

@@ -21,7 +21,8 @@ static_assert(sizeof(float) == 4, "UART coordinates require 32-bit floats");
 #define UART_BAUD 115200
 
 const char *ssid = "AirPennNet-Device";
-const char *password = "penn1740wifi";
+// Set your network password here before flashing. Do not commit it.
+const char *password = "YOUR_WIFI_PASSWORD";
 
 WebServer server(80);
 

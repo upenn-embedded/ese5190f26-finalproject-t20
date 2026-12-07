@@ -364,20 +364,29 @@ function planApproach(staging, heading, obstacles, approachStart) {
       if (robotCircleLineFree(point, preStage, obstacles)) nearby.push(point);
     }
   nearby.sort((a, b) => distance(a, preStage) - distance(b, preStage));
+  let reachable = null;
   for (const endpoint of nearby) {
-    const route = thetaStar(approachStart[approachStart.length - 1], endpoint, obstacles);
-    if (route) return [...approachStart, ...route.slice(1), preStage, staging];
+    if (reachable && !reachable[cellIndex(endpoint)]) continue;
+    const search = thetaStar(approachStart[approachStart.length - 1], endpoint, obstacles);
+    if (search.path) return [...approachStart, ...search.path.slice(1), preStage, staging];
+    if (search.exhausted) reachable = search.closed;
   }
   return null;
 }
+var GRID_COLUMNS = Math.ceil(TABLE_LENGTH / CELL_SIDE);
+function cellIndex(point) {
+  return Math.floor(point.y / CELL_SIDE) * GRID_COLUMNS + Math.floor(point.x / CELL_SIDE);
+}
 function thetaStar(start, goal, obstacles) {
-  const columns = Math.ceil(TABLE_LENGTH / CELL_SIDE);
+  const columns = GRID_COLUMNS;
   const rows = Math.ceil(TABLE_WIDTH / CELL_SIDE);
-  const indexOf = (point) => Math.floor(point.y / CELL_SIDE) * columns + Math.floor(point.x / CELL_SIDE);
+  const indexOf = cellIndex;
   const startIndex = indexOf(start), goalIndex = indexOf(goal);
   const pointOf = (index) => index === startIndex ? start : { x: (index % columns + 0.5) * CELL_SIDE, y: (Math.floor(index / columns) + 0.5) * CELL_SIDE };
-  if (!robotCircleFree(start, obstacles) || !robotCircleFree(goal, obstacles)) return null;
-  if (startIndex === goalIndex) return robotCircleLineFree(start, goal, obstacles) ? [start, goal] : null;
+  const notFound = { path: null, exhausted: false, closed: null };
+  if (!robotCircleFree(start, obstacles) || !robotCircleFree(goal, obstacles)) return notFound;
+  if (startIndex === goalIndex)
+    return robotCircleLineFree(start, goal, obstacles) ? { path: [start, goal], exhausted: false, closed: null } : notFound;
   const size = columns * rows;
   const costs = new Float64Array(size).fill(Infinity);
   const parents = new Int32Array(size).fill(-1);
@@ -398,7 +407,7 @@ function thetaStar(start, goal, obstacles) {
         cursor = parents[cursor];
       }
       path.push(start);
-      return path.reverse();
+      return { path: path.reverse(), exhausted: false, closed: null };
     }
     closed[current] = 1;
     const row = Math.floor(current / columns), column = current % columns;
@@ -422,7 +431,7 @@ function thetaStar(start, goal, obstacles) {
         }
       }
   }
-  return null;
+  return { path: null, exhausted: true, closed };
 }
 function waypointsForApproach(points, startHeading, retreatLastIndex) {
   if (!points.length) return [];

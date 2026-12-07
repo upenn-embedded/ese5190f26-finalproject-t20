@@ -73,25 +73,43 @@ export function planApproach(
       if (robotCircleLineFree(point, preStage, obstacles)) nearby.push(point);
     }
   nearby.sort((a, b) => distance(a, preStage) - distance(b, preStage));
+  // Which cells the search can reach from the start does not depend on the goal. Once one search has
+  // used up every reachable cell, an endpoint outside that set cannot be reached either, so it is
+  // skipped instead of searched again. Results stay the same and blocked objects answer much faster.
+  let reachable: Uint8Array | null = null;
   for (const endpoint of nearby) {
-    const route = thetaStar(approachStart[approachStart.length - 1], endpoint, obstacles);
-    if (route) return [...approachStart, ...route.slice(1), preStage, staging];
+    if (reachable && !reachable[cellIndex(endpoint)]) continue;
+    const search = thetaStar(approachStart[approachStart.length - 1], endpoint, obstacles);
+    if (search.path) return [...approachStart, ...search.path.slice(1), preStage, staging];
+    if (search.exhausted) reachable = search.closed;
   }
   return null;
 }
 
-function thetaStar(start: Point, goal: Point, obstacles: Point[][]): Point[] | null {
-  const columns = Math.ceil(TABLE_LENGTH / CELL_SIDE);
+const GRID_COLUMNS = Math.ceil(TABLE_LENGTH / CELL_SIDE);
+
+function cellIndex(point: Point): number {
+  return Math.floor(point.y / CELL_SIDE) * GRID_COLUMNS + Math.floor(point.x / CELL_SIDE);
+}
+
+type ThetaStarResult = { path: Point[] | null; exhausted: boolean; closed: Uint8Array | null };
+
+function thetaStar(start: Point, goal: Point, obstacles: Point[][]): ThetaStarResult {
+  const columns = GRID_COLUMNS;
   const rows = Math.ceil(TABLE_WIDTH / CELL_SIDE);
-  const indexOf = (point: Point) => Math.floor(point.y / CELL_SIDE) * columns + Math.floor(point.x / CELL_SIDE);
+  const indexOf = cellIndex;
   const startIndex = indexOf(start),
     goalIndex = indexOf(goal);
   const pointOf = (index: number): Point =>
     index === startIndex
       ? start
       : { x: ((index % columns) + 0.5) * CELL_SIDE, y: (Math.floor(index / columns) + 0.5) * CELL_SIDE };
-  if (!robotCircleFree(start, obstacles) || !robotCircleFree(goal, obstacles)) return null;
-  if (startIndex === goalIndex) return robotCircleLineFree(start, goal, obstacles) ? [start, goal] : null;
+  const notFound: ThetaStarResult = { path: null, exhausted: false, closed: null };
+  if (!robotCircleFree(start, obstacles) || !robotCircleFree(goal, obstacles)) return notFound;
+  if (startIndex === goalIndex)
+    return robotCircleLineFree(start, goal, obstacles)
+      ? { path: [start, goal], exhausted: false, closed: null }
+      : notFound;
   const size = columns * rows;
   const costs = new Float64Array(size).fill(Infinity);
   const parents = new Int32Array(size).fill(-1);
@@ -112,7 +130,7 @@ function thetaStar(start: Point, goal: Point, obstacles: Point[][]): Point[] | n
         cursor = parents[cursor];
       }
       path.push(start);
-      return path.reverse();
+      return { path: path.reverse(), exhausted: false, closed: null };
     }
     closed[current] = 1;
     const row = Math.floor(current / columns),
@@ -138,7 +156,7 @@ function thetaStar(start: Point, goal: Point, obstacles: Point[][]): Point[] | n
         }
       }
   }
-  return null;
+  return { path: null, exhausted: true, closed };
 }
 
 export function waypointsForApproach(points: Point[], startHeading: number, retreatLastIndex: number): RobotWaypoint[] {

@@ -78,3 +78,18 @@ forward for at most 750 ms, then stops and prints each wheel's encoder ticks.
 Send `s` to stop early. Check that the robot body actually advances, and repeat
 near the lowest speed before choosing a controller minimum. Restore the
 production firmware after testing.
+
+## Requirement checks over Wi-Fi
+
+`bridge_checks.py` runs on a laptop on the same network as the robot and talks only to the ESP32
+bridge. It needs Python 3 and nothing else. Pass the IP address the ESP32 prints at boot.
+
+`python3 bridge_checks.py IP gaps --seconds 120` records pose packets while you run a route from the
+app and prints the largest gap between them (SRS-13, limit 500 ms).
+
+`python3 bridge_checks.py IP deliver --count 100` sends 100 one point routes at the robot's own
+position, so it barely moves. A route counts only when the AVR reads it whole and reports back
+(HRS-08, at least 99 of 100). Stand 3 m from the robot for this one.
+
+`python3 bridge_checks.py IP drive --cm 50` and `python3 bridge_checks.py IP turn --deg 90` send one
+straight drive or one turn for SRS-03. Measure the real result on the floor with a ruler.
