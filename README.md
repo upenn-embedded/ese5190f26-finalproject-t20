@@ -421,20 +421,20 @@ Another risk is position error. The robot has no outside position reference, so 
 
 ### 2. Images
 
-| Finished robot | Shell off |
-| :---: | :---: |
-| ![Finished robot](docs/assets/photos/shell-top-tight-1200.jpg) | ![Shell off](docs/assets/photos/build-top-rot-1133.jpg) |
-| The printed shell, with the screen showing WAITING. | The open build, which is how the robot ran in the demo. The AVR Curiosity Nano and the ESP32-C3 share the breadboard at the front and the motor batteries sit at the back. |
+|                         Finished robot                         |                                                                                 Shell off                                                                                 |
+| :------------------------------------------------------------: | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------: |
+| ![Finished robot](docs/assets/photos/shell-top-tight-1200.jpg) |                                                          ![Shell off](docs/assets/photos/build-top-rot-1133.jpg)                                                          |
+|      The printed shell, with the screen showing WAITING.      | The open build, which is how the robot ran in the demo. The AVR Curiosity Nano and the ESP32-C3 share the breadboard at the front and the motor batteries sit at the back. |
 
-| Blade | Phone app |
-| :---: | :---: |
+|                           Blade                           |                         Phone app                         |
+| :--------------------------------------------------------: | :-------------------------------------------------------: |
 | ![Blade](docs/assets/photos/build-three-quarter-1200.jpg) | ![Phone app](docs/assets/photos/video-app-poster-660.jpg) |
-| The blade and its angled wings, seen from the front right. | A planned route and its GO_TO list. |
+| The blade and its angled wings, seen from the front right. |            A planned route and its GO_TO list.            |
 
 The screen shows a different Powerpuff Girl for each state.
 
-| WAITING | SEEKING | PUSHING |
-| :---: | :---: | :---: |
+|                  WAITING                  |                  SEEKING                  |                  PUSHING                  |
+| :----------------------------------------: | :----------------------------------------: | :----------------------------------------: |
 | ![WAITING](docs/assets/lcd/waiting@8x.png) | ![SEEKING](docs/assets/lcd/seeking@8x.png) | ![PUSHING](docs/assets/lcd/pushing@8x.png) |
 
 ### 3. Results
