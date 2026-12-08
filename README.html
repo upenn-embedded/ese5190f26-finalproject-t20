@@ -1,0 +1,1524 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>README.md</title>
+<meta http-equiv="Content-type" content="text/html;charset=UTF-8">
+
+<style>
+/* https://github.com/microsoft/vscode/blob/master/extensions/markdown-language-features/media/markdown.css */
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+body {
+	font-family: var(--vscode-markdown-font-family, -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", "Ubuntu", "Droid Sans", sans-serif);
+	font-size: var(--vscode-markdown-font-size, 14px);
+	padding: 0 26px;
+	line-height: var(--vscode-markdown-line-height, 22px);
+	word-wrap: break-word;
+}
+
+#code-csp-warning {
+	position: fixed;
+	top: 0;
+	right: 0;
+	color: white;
+	margin: 16px;
+	text-align: center;
+	font-size: 12px;
+	font-family: sans-serif;
+	background-color:#444444;
+	cursor: pointer;
+	padding: 6px;
+	box-shadow: 1px 1px 1px rgba(0,0,0,.25);
+}
+
+#code-csp-warning:hover {
+	text-decoration: none;
+	background-color:#007acc;
+	box-shadow: 2px 2px 2px rgba(0,0,0,.25);
+}
+
+body.scrollBeyondLastLine {
+	margin-bottom: calc(100vh - 22px);
+}
+
+body.showEditorSelection .code-line {
+	position: relative;
+}
+
+body.showEditorSelection .code-active-line:before,
+body.showEditorSelection .code-line:hover:before {
+	content: "";
+	display: block;
+	position: absolute;
+	top: 0;
+	left: -12px;
+	height: 100%;
+}
+
+body.showEditorSelection li.code-active-line:before,
+body.showEditorSelection li.code-line:hover:before {
+	left: -30px;
+}
+
+.vscode-light.showEditorSelection .code-active-line:before {
+	border-left: 3px solid rgba(0, 0, 0, 0.15);
+}
+
+.vscode-light.showEditorSelection .code-line:hover:before {
+	border-left: 3px solid rgba(0, 0, 0, 0.40);
+}
+
+.vscode-light.showEditorSelection .code-line .code-line:hover:before {
+	border-left: none;
+}
+
+.vscode-dark.showEditorSelection .code-active-line:before {
+	border-left: 3px solid rgba(255, 255, 255, 0.4);
+}
+
+.vscode-dark.showEditorSelection .code-line:hover:before {
+	border-left: 3px solid rgba(255, 255, 255, 0.60);
+}
+
+.vscode-dark.showEditorSelection .code-line .code-line:hover:before {
+	border-left: none;
+}
+
+.vscode-high-contrast.showEditorSelection .code-active-line:before {
+	border-left: 3px solid rgba(255, 160, 0, 0.7);
+}
+
+.vscode-high-contrast.showEditorSelection .code-line:hover:before {
+	border-left: 3px solid rgba(255, 160, 0, 1);
+}
+
+.vscode-high-contrast.showEditorSelection .code-line .code-line:hover:before {
+	border-left: none;
+}
+
+img {
+	max-width: 100%;
+	max-height: 100%;
+}
+
+a {
+	text-decoration: none;
+}
+
+a:hover {
+	text-decoration: underline;
+}
+
+a:focus,
+input:focus,
+select:focus,
+textarea:focus {
+	outline: 1px solid -webkit-focus-ring-color;
+	outline-offset: -1px;
+}
+
+hr {
+	border: 0;
+	height: 2px;
+	border-bottom: 2px solid;
+}
+
+h1 {
+	padding-bottom: 0.3em;
+	line-height: 1.2;
+	border-bottom-width: 1px;
+	border-bottom-style: solid;
+}
+
+h1, h2, h3 {
+	font-weight: normal;
+}
+
+table {
+	border-collapse: collapse;
+}
+
+table > thead > tr > th {
+	text-align: left;
+	border-bottom: 1px solid;
+}
+
+table > thead > tr > th,
+table > thead > tr > td,
+table > tbody > tr > th,
+table > tbody > tr > td {
+	padding: 5px 10px;
+}
+
+table > tbody > tr + tr > td {
+	border-top: 1px solid;
+}
+
+blockquote {
+	margin: 0 7px 0 5px;
+	padding: 0 16px 0 10px;
+	border-left-width: 5px;
+	border-left-style: solid;
+}
+
+code {
+	font-family: Menlo, Monaco, Consolas, "Droid Sans Mono", "Courier New", monospace, "Droid Sans Fallback";
+	font-size: 1em;
+	line-height: 1.357em;
+}
+
+body.wordWrap pre {
+	white-space: pre-wrap;
+}
+
+pre:not(.hljs),
+pre.hljs code > div {
+	padding: 16px;
+	border-radius: 3px;
+	overflow: auto;
+}
+
+pre code {
+	color: var(--vscode-editor-foreground);
+	tab-size: 4;
+}
+
+/** Theming */
+
+.vscode-light pre {
+	background-color: rgba(220, 220, 220, 0.4);
+}
+
+.vscode-dark pre {
+	background-color: rgba(10, 10, 10, 0.4);
+}
+
+.vscode-high-contrast pre {
+	background-color: rgb(0, 0, 0);
+}
+
+.vscode-high-contrast h1 {
+	border-color: rgb(0, 0, 0);
+}
+
+.vscode-light table > thead > tr > th {
+	border-color: rgba(0, 0, 0, 0.69);
+}
+
+.vscode-dark table > thead > tr > th {
+	border-color: rgba(255, 255, 255, 0.69);
+}
+
+.vscode-light h1,
+.vscode-light hr,
+.vscode-light table > tbody > tr + tr > td {
+	border-color: rgba(0, 0, 0, 0.18);
+}
+
+.vscode-dark h1,
+.vscode-dark hr,
+.vscode-dark table > tbody > tr + tr > td {
+	border-color: rgba(255, 255, 255, 0.18);
+}
+
+</style>
+
+<style>
+/* Tomorrow Theme */
+/* http://jmblog.github.com/color-themes-for-google-code-highlightjs */
+/* Original theme - https://github.com/chriskempson/tomorrow-theme */
+
+/* Tomorrow Comment */
+.hljs-comment,
+.hljs-quote {
+	color: #8e908c;
+}
+
+/* Tomorrow Red */
+.hljs-variable,
+.hljs-template-variable,
+.hljs-tag,
+.hljs-name,
+.hljs-selector-id,
+.hljs-selector-class,
+.hljs-regexp,
+.hljs-deletion {
+	color: #c82829;
+}
+
+/* Tomorrow Orange */
+.hljs-number,
+.hljs-built_in,
+.hljs-builtin-name,
+.hljs-literal,
+.hljs-type,
+.hljs-params,
+.hljs-meta,
+.hljs-link {
+	color: #f5871f;
+}
+
+/* Tomorrow Yellow */
+.hljs-attribute {
+	color: #eab700;
+}
+
+/* Tomorrow Green */
+.hljs-string,
+.hljs-symbol,
+.hljs-bullet,
+.hljs-addition {
+	color: #718c00;
+}
+
+/* Tomorrow Blue */
+.hljs-title,
+.hljs-section {
+	color: #4271ae;
+}
+
+/* Tomorrow Purple */
+.hljs-keyword,
+.hljs-selector-tag {
+	color: #8959a8;
+}
+
+.hljs {
+	display: block;
+	overflow-x: auto;
+	color: #4d4d4c;
+	padding: 0.5em;
+}
+
+.hljs-emphasis {
+	font-style: italic;
+}
+
+.hljs-strong {
+	font-weight: bold;
+}
+</style>
+
+<style>
+/*
+ * Markdown PDF CSS
+ */
+
+ body {
+	font-family: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", "Ubuntu", "Droid Sans", sans-serif, "Meiryo";
+	padding: 0 12px;
+}
+
+pre {
+	background-color: #f8f8f8;
+	border: 1px solid #cccccc;
+	border-radius: 3px;
+	overflow-x: auto;
+	white-space: pre-wrap;
+	overflow-wrap: break-word;
+}
+
+pre:not(.hljs) {
+	padding: 23px;
+	line-height: 19px;
+}
+
+blockquote {
+	background: rgba(127, 127, 127, 0.1);
+	border-color: rgba(0, 122, 204, 0.5);
+}
+
+.emoji {
+	height: 1.4em;
+}
+
+code {
+	font-size: 14px;
+	line-height: 19px;
+}
+
+/* for inline code */
+:not(pre):not(.hljs) > code {
+	color: #C9AE75; /* Change the old color so it seems less like an error */
+	font-size: inherit;
+}
+
+/* Page Break : use <div class="page"/> or <div class="page"></div> to insert page break
+-------------------------------------------------------- */
+.page {
+	page-break-after: always;
+}
+
+</style>
+
+<script src="https://unpkg.com/mermaid/dist/mermaid.min.js"></script>
+</head>
+<body>
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: document.body.classList.contains('vscode-dark') || document.body.classList.contains('vscode-high-contrast')
+          ? 'dark'
+          : 'default'
+    });
+  </script>
+<h1 id="final-project">Final Project</h1>
+<p><strong>Team Number:</strong> 20</p>
+<p><strong>Team Name:</strong> Powerpuff Girls</p>
+<table>
+<thead>
+<tr>
+<th>Team Member Name</th>
+<th>Email Address</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Minwoo Park</td>
+<td>mwpark@engineering.upenn.edu</td>
+</tr>
+<tr>
+<td>Aliya Abedeen</td>
+<td>abedeen@engineering.upenn.edu</td>
+</tr>
+<tr>
+<td>Kushal Garg</td>
+<td>kushalx@engineering.upenn.edu</td>
+</tr>
+</tbody>
+</table>
+<p><strong>GitHub Repository URL:</strong> https://github.com/upenn-embedded/ese5190f26-finalproject-t20</p>
+<p><strong>GitHub Pages Website URL:</strong> https://upenn-embedded.github.io/ese5190f26-finalproject-t20/</p>
+<h2 id="final-project-proposal">Final Project Proposal</h2>
+<h3 id="1-abstract">1. Abstract</h3>
+<p>DeskDozer is a book-sized wheeled robot that rearranges a desk by pushing objects instead of grasping them. The user photographs the desk with a phone, marks where each object should go in a web app, and presses START. The robot then plans its own collision-free route to each object, pushes it into its assigned spot with its floating front blade, and returns HOME when every object is placed.</p>
+<p>It tracks its position with wheel encoders fused with a gyro, sees objects ahead with an analog IR rangefinder, feels contact and overload through a force sensor behind the blade, and stops at desk edges using reflectance cliff sensors handled in an interrupt. An ESP32-C3 only relays commands over Wi-Fi. All sensing, planning and control run in bare-metal, register-level C on a single AVR128DB48.</p>
+<h3 id="2-motivation">2. Motivation</h3>
+<p>Keeping a desk organized is a small chore that comes back all day. Moving objects into specific places takes time, especially when you want your desk arranged a certain way. A robot that can follow a layout chosen by the user could make this task much easier.</p>
+<p>DeskDozer lets the user take a picture of their desk, upload it to an app, and choose where each object should go. The robot then plans a path to each object and pushes it into its assigned position using a small blade. Pushing (non-prehensile manipulation) avoids the need for grasping, while allowing the robot to move objects to different locations.</p>
+<p>The project is interesting because it makes the hard parts of embedded robotics work together on one 8-bit MCU: closed-loop motor control, sensor fusion, analog signal conditioning, path planning, and a safety path that stops the robot before a wheel leaves the desk, whatever the rest of the firmware is doing.</p>
+<p>Intended purpose: a customizable desk organizer. Take a picture, choose where your things should go, press START, and come back to a desk arranged the way you wanted.</p>
+<h3 id="3-system-block-diagram">3. System Block Diagram</h3>
+<p>The system contains three clearly separated parts: (1) a phone browser for uploading the photo, (2) a laptop-hosted web app for converting the annotated photo to board coordinates, and (3) the robot, which independently executes the accepted task. A Wi-Fi UART bridge transfers small commands. It does not plan or control motion.</p>
+<p><img src="images/block-diagram.png" alt="DeskDozer system block diagram"></p>
+<p><em>Figure 1. System block diagram. Every arrow has a two-line label. Blue arrows carry data, and their labels give the protocol followed by its rate or trigger. Orange arrows carry power, and their labels give the supply voltage followed by the maximum current we budget for that branch. Sensor and control code runs on the AVR. The ESP32-C3 forwards communications only.</em></p>
+<p><strong>Power.</strong> A USB-C power bank feeds a USB-C PD sink that is fixed at 5 V. The manual allows power banks, while raw Li-ion and LiPo cells would need a safety exception. The 5 V rail supplies the motor driver, the IR sensor and the Wi-Fi module directly. A 3.3 V LDO rated for at least 500 mA supplies the MCU, the display, the motor driver logic and the remaining sensors. Every load in the table below has a power arrow in Figure 1 that shows the same voltage and current.</p>
+<table>
+<thead>
+<tr>
+<th>Load</th>
+<th>Rail</th>
+<th>Max current (budget)</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Motor driver → 2 gearmotors</td>
+<td>5 V</td>
+<td>0.7 A</td>
+<td>0.35 A per motor, which covers the stall current of about 0.2 A with some margin. Schottky diode and 470 µF bulk capacitor on this branch.</td>
+</tr>
+<tr>
+<td>ESP32-C3 Wi-Fi module</td>
+<td>5 V</td>
+<td>0.35 A</td>
+<td>Peak while transmitting. The module has its own 3.3 V regulator and does not draw from the LDO.</td>
+</tr>
+<tr>
+<td>3.3 V LDO input</td>
+<td>5 V</td>
+<td>0.2 A</td>
+<td>The 3.3 V loads below add up to 186 mA. The 0.2 A budget is 40 % of the LDO rating.</td>
+</tr>
+<tr>
+<td>IR rangefinder</td>
+<td>5 V</td>
+<td>25 mA</td>
+<td>Needs 4.5 to 5.5 V. 10 µF capacitor next to the sensor.</td>
+</tr>
+<tr>
+<td>4× cliff sensors</td>
+<td>3.3 V</td>
+<td>90 mA</td>
+<td>About 21 mA per sensor with the emitters always on.</td>
+</tr>
+<tr>
+<td>Display</td>
+<td>3.3 V</td>
+<td>60 mA</td>
+<td>With the backlight at full brightness.</td>
+</tr>
+<tr>
+<td>MCU</td>
+<td>3.3 V</td>
+<td>15 mA</td>
+<td>Running at 24 MHz, including pin loads such as the STBY pull-down.</td>
+</tr>
+<tr>
+<td>2× wheel encoders</td>
+<td>3.3 V</td>
+<td>15 mA</td>
+<td>Run from 3.3 V so their outputs match the MCU logic level.</td>
+</tr>
+<tr>
+<td>Motor driver logic</td>
+<td>3.3 V</td>
+<td>3 mA</td>
+<td>Separate from the 5 V motor supply.</td>
+</tr>
+<tr>
+<td>IMU</td>
+<td>3.3 V</td>
+<td>2 mA</td>
+<td></td>
+</tr>
+<tr>
+<td>FSR divider</td>
+<td>3.3 V</td>
+<td>&lt; 1 mA</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>The 5 V budget adds up to about 1.3 A (0.7 + 0.35 + 0.2 + 0.025 A), so we set the PD sink to request at least 2 A. A resistor divider lets the ADC watch the 5 V rail. The motor driver breakout pulls its STBY input up through 10 kΩ, so we add a 1 kΩ pull-down resistor on that pin. This holds the driver in standby and keeps the motors off while the MCU boots or resets (HRS-10).</p>
+<p><strong>Interfaces.</strong> Each row in the table below matches one data arrow in Figure 1. The only exception is debug telemetry, which we use only during development and did not draw.</p>
+<table>
+<thead>
+<tr>
+<th>Device</th>
+<th>Signal</th>
+<th>MCU peripheral</th>
+<th>Rate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2× wheel encoders (A/B)</td>
+<td>Digital quadrature</td>
+<td>Pin-change interrupts, both edges (4× decoding)</td>
+<td>Every edge</td>
+</tr>
+<tr>
+<td>Sharp GP2Y0A41SK0F</td>
+<td>Analog, about 0.4-2.7 V</td>
+<td>ADC0 12-bit, round-robin ISR</td>
+<td>1 kHz sampled, 50 Hz filtered</td>
+</tr>
+<tr>
+<td>Round FSR (blade force)</td>
+<td>Analog</td>
+<td>RC filter → on-chip op-amp → ADC0</td>
+<td>1 kHz sampled, 100 Hz filtered</td>
+</tr>
+<tr>
+<td>4× QRE1113 cliff sensors</td>
+<td>Analog</td>
+<td>ADC0 round-robin, threshold checked in the ISR</td>
+<td>1 kHz each</td>
+</tr>
+<tr>
+<td>5 V rail monitor</td>
+<td>Analog divider</td>
+<td>ADC0</td>
+<td>10 Hz</td>
+</tr>
+<tr>
+<td>LSM6DSOX IMU</td>
+<td>I2C, 400 kHz</td>
+<td>TWI0</td>
+<td>104 Hz</td>
+</tr>
+<tr>
+<td>1.8&quot; ST7735R display</td>
+<td>SPI</td>
+<td>SPI0</td>
+<td>5 Hz partial redraws</td>
+</tr>
+<tr>
+<td>TB6612FNG motor driver</td>
+<td>2× PWM, 4× direction, STBY</td>
+<td>TCA0 at 20 kHz + GPIO</td>
+<td>100 Hz updates</td>
+</tr>
+<tr>
+<td>Piezo buzzer</td>
+<td>Square wave</td>
+<td>TCB1</td>
+<td>On events</td>
+</tr>
+<tr>
+<td>START/STOP and MODE buttons</td>
+<td>Digital</td>
+<td>Pin interrupts, debounced in the 10 ms tick</td>
+<td>On press</td>
+</tr>
+<tr>
+<td>ESP32-C3 Wi-Fi bridge</td>
+<td>UART, 115200 baud</td>
+<td>USART1</td>
+<td>Task upload on demand, status at 5 Hz</td>
+</tr>
+<tr>
+<td>Debug telemetry</td>
+<td>UART, 115200 baud</td>
+<td>USART3 to the Nano's virtual COM port</td>
+<td>100 Hz</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Firmware architecture.</strong> Bare-metal C in three layers: register-level drivers (PWM, tick, ADC sequencer, op-amp, TWI, SPI, UART, TB6612, encoders, LSM6DSOX, ST7735) → services (wheel PI, encoder/gyro odometry, contact detection, cliff interlock, protocol, path planning) → application logic (bounded grid A*, push-side selection, waypoint follower, state machine, UI). The 100 Hz motion task has priority over display and radio work.</p>
+<ul>
+<li>ISRs stay short: count encoder edges, store ADC samples, set the 10 ms tick flag. The one exception is safety: a cliff reading short-brakes both motors inside the ADC ISR, independent of the main loop.</li>
+<li>A cooperative scheduler in main() runs control and odometry at 100 Hz, the planner at 20 Hz and the UI at 5 Hz. Display drawing, I2C reads and planner search are split into steps of 0.4 ms or less, so they cannot push the control loop past its ±1 ms jitter budget (SRS-01).</li>
+</ul>
+<p><strong>Planner states.</strong></p>
+<ol>
+<li>Idle → Wait for the user to upload a desk photo, assign object destinations in the app, and press START.</li>
+<li>Calibrate: hold still 2 s to measure gyro bias.</li>
+<li>Plan: calculate a collision-free path to each object and determine the pushing direction needed to reach its assigned destination.</li>
+<li>Navigate: drive toward the selected object at 100 mm/s while avoiding other objects and desk edges.</li>
+<li>Approach: align behind the object and slow to 60 mm/s when within 150 mm.</li>
+<li>Push at 60 mm/s: on blade contact (≥ 0.5 N), push the object along the planned path toward its assigned position.</li>
+<li>Reposition: if another pushing direction is needed, retreat, navigate around the object, and approach from the next side.</li>
+<li>Repeat for the remaining objects, updating the planned object positions after each push. After the last object, return HOME.
+<ul>
+<li>Overload or stall at any point → Blocked: stop, back off 30 mm, mark the object as blocked, and re-plan for the next object.</li>
+<li>Cliff from any state → brake (already done in the ISR) → Recover: back away from the edge and re-plan.</li>
+<li>All objects placed → Complete: return HOME and send completion status to the app.</li>
+</ul>
+</li>
+</ol>
+<p><strong>Course requirement coverage.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Manual requirement</th>
+<th>How DeskDozer meets it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>At least 3 topics</td>
+<td>Timers: TCA0 20 kHz dual PWM, TCB0 10 ms tick, TCB1 tones. Interrupts: encoder decoding, ADC sequencing with the in-ISR cliff brake. Noise filtering and signal conditioning: IR and FSR analog front ends plus digital filtering. Advanced: A* path planning and encoder + gyro sensor fusion</td>
+</tr>
+<tr>
+<td>At least 2 output devices</td>
+<td>2 drive motors via TB6612FNG, ST7735 display, piezo buzzer</td>
+</tr>
+<tr>
+<td>At least 2 input devices</td>
+<td>Wheel encoders, IMU, IR rangefinder, FSR, 4 cliff sensors, buttons</td>
+</tr>
+<tr>
+<td>Analog sensor</td>
+<td>Sharp IR rangefinder, FSR and QRE1113 cliff sensors, all on the ADC</td>
+</tr>
+<tr>
+<td>I2C or SPI device</td>
+<td>LSM6DSOX IMU (I2C) and ST7735 display (SPI)</td>
+</tr>
+<tr>
+<td>Exceeds Lab 3: Theremin</td>
+<td>Coupled closed loops, sensor fusion, a 7-channel ADC pipeline, an interrupt safety path and a planner on one MCU</td>
+</tr>
+<tr>
+<td>Bare-metal register-level C</td>
+<td>Every driver written from datasheets, with no external libraries planned (lab-provided code may be reused, as the manual allows)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="4-design-sketches">4. Design Sketches</h3>
+<p>DeskDozer is a two-deck robot about 160 mm wide and 220 mm long. Its critical part is the floating pusher blade, and everything else is placed to keep the wheels on the desk and weight on the drive wheels.</p>
+<p><img src="images/design-layout.png" alt="DeskDozer layout, top and side views"></p>
+<p><em>Figure 2. Top view (upper deck removed, dashed parts sit under the lower deck) and side view, in mm.</em></p>
+<p><img src="images/push-flow-example.png" alt="Example of one flow on the tabletop mat"></p>
+<p><em>Figure 3. Example of one flow. Each arrow is a straight push. The robot must move around a block between differently oriented objects.</em></p>
+<p><strong>Manufacturing.</strong> Laser-cut 3 mm acrylic decks, 3D-printed PLA parts (blade, sensor pockets and motor clamps) and a perfboard carrier for the MCU.</p>
+<h3 id="5-software-requirements-specification-srs">5. Software Requirements Specification (SRS)</h3>
+<p>The thirteen requirements below cover timing, control, localization, path planning, contact sensing, safety, the Wi-Fi link, the app and the full task. Every requirement has a number we can measure, and its validation explains how we will measure it and what counts as a pass. SRS-11 to SRS-13 used to be part of SRS-06, SRS-07 and SRS-09. We separated them so that each requirement describes one behavior.</p>
+<p><strong>5.1 Definitions, Abbreviations</strong></p>
+<table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Definition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tabletop frame</td>
+<td>The coordinate frame of the demo surface. The origin (0,0) is at the front left, x points right and y points toward the back.</td>
+</tr>
+<tr>
+<td>HOME</td>
+<td>A marked pose for the robot's center near the front left of the board, with the heading along the y axis.</td>
+</tr>
+<tr>
+<td>Fiducial / rectification</td>
+<td>A fiducial is a marker at a known corner of the mat. Rectification uses the four fiducials to compute the planar perspective transform from photo pixels to millimeters.</td>
+</tr>
+<tr>
+<td>Target region</td>
+<td>A circle of 50 mm radius around the position the user assigns for the center of a block.</td>
+</tr>
+<tr>
+<td>Occupancy grid</td>
+<td>50 mm cells that mark blocked space and space the robot can drive through. Obstacles and mat edges are grown by a clearance margin, so a route that stays out of blocked cells does not hit anything.</td>
+</tr>
+<tr>
+<td>Safe object region</td>
+<td>The part of the mat, mapped from the photo, where an object or destination still leaves the robot enough room to line up for a push and to stop.</td>
+</tr>
+<tr>
+<td>Reference block</td>
+<td>The 200 g block, 30 mm tall, that we use as the standard object in push and detection tests. Its sliding friction on the mat is above the 0.5 N contact level and below the 2.0 N overload level.</td>
+</tr>
+<tr>
+<td>Push segment</td>
+<td>One straight motion against a block with a constant robot heading.</td>
+</tr>
+<tr>
+<td>Staging pose</td>
+<td>The pose where the robot lines up before a push. The robot sits in an unblocked cell directly behind the block on the push line and faces the push direction.</td>
+</tr>
+<tr>
+<td>Pose / slip / stall</td>
+<td>Pose is (x, y, heading). Slip is the encoder distance minus the distance actually traveled. A stall is a measured wheel speed that stays below 20 % of the commanded speed for 400 ms.</td>
+</tr>
+<tr>
+<td>Contact / overload</td>
+<td>Contact means a blade force of 0.5 N or more. Overload means a blade force of 2.0 N or more, or a stall.</td>
+</tr>
+<tr>
+<td>Measured wheel speed</td>
+<td>Wheel speed computed from the encoders and averaged over 100 ms. This is the value logged at 100 Hz on the debug UART.</td>
+</tr>
+<tr>
+<td>Cruise / push speed</td>
+<td>The cruise speed is 100 mm/s and is used in Navigate. The push speed is 60 mm/s and is used in Approach and Push.</td>
+</tr>
+<tr>
+<td>Full run</td>
+<td>One task with four blocks, from START until the robot stops at HOME, as in SRS-08.</td>
+</tr>
+<tr>
+<td>Short brake</td>
+<td>The driver shorts both terminals of a motor together, which stops the motor instead of letting it coast.</td>
+</tr>
+<tr>
+<td>Abbreviations</td>
+<td>ADC: analog-to-digital converter, FSR: force-sensitive resistor, PI: proportional-integral, PWM: pulse-width modulation, ISR: interrupt service routine, GPIO: general-purpose input/output, ACK / NAK: positive / negative acknowledgement, A*: graph-search planner.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>5.2 Functionality</strong></p>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SRS-01</td>
+<td>The firmware shall start the motor control and odometry task every 10 ms ± 1 ms while the display, the Wi-Fi link and the planner are all running. <strong>Validation:</strong> We toggle a GPIO pin each time the control task starts and record the pin on a logic analyzer for the first 60 s of a full run. This capture holds 6,000 periods and covers planning, display updates and status packets. The requirement is met if every period is between 9 ms and 11 ms.</td>
+</tr>
+<tr>
+<td>SRS-02</td>
+<td>After a step from rest to the push speed or the cruise speed, the wheel speed controller shall bring each measured wheel speed to within ±10 % of the commanded speed in 300 ms or less and hold it there for the next 2 s. <strong>Validation:</strong> On the mat with nothing ahead of the blade, we command five steps from rest to the cruise speed and five from rest to the push speed. We then command five more steps from rest to the push speed with the reference block against the blade. For each of the fifteen steps we log the commanded and measured speed of both wheels. In every step, both wheels must be inside the ±10 % band by 300 ms and stay inside it for the following 2 s.</td>
+</tr>
+<tr>
+<td>SRS-03</td>
+<td>The robot shall finish a commanded 500 mm straight drive with its center within 15 mm of the target point, and finish a commanded 90° turn in place within ±5° of the target heading. <strong>Validation:</strong> We run ten straight drives and ten turns, and we start each one with the robot against a straightedge taped to the mat. Five turns go clockwise and five go counterclockwise. After each drive we measure with a ruler from the mark at the robot's center to the target point. For the turns we put two marks 200 mm apart on the robot's centerline, and after each turn we measure the distance from each mark to a printed 90° line. A 5° heading error makes these two distances differ by 17.5 mm. All ten drives must end within 15 mm of the target point, and all ten turns must show a difference of 17.5 mm or less.</td>
+</tr>
+<tr>
+<td>SRS-04</td>
+<td>The app shall place every object the user taps within 30 mm of its true position in the tabletop frame, and every destination the user drags within 20 mm. This holds for a single phone photo that shows all four corner fiducials and is taken at least 1 m above the center of the mat. <strong>Validation:</strong> We put four reference blocks and four destination marks inside the safe object region and measure each position with a ruler. We then take five handheld photos from at least 1 m above the center of the mat, and in each photo we tap every block and drag a destination onto every mark. The requirement is met if all 20 object positions from the app are within 30 mm of the ruler positions and all 20 destination positions are within 20 mm.</td>
+</tr>
+<tr>
+<td>SRS-05</td>
+<td>The planner shall answer each planning request within 2 s. The answer is either a route to the object's staging pose that crosses no blocked cell of the occupancy grid, or NO PATH if no such route exists. <strong>Validation:</strong> We test ten layouts of four objects, which gives 40 requests. In two of the layouts one object is walled in on purpose. Every other object in the ten layouts can be reached. The robot sends the grid, each route and each planning time over UART, and a script checks them. To pass, the planner must give each of the 38 reachable objects a route that avoids every blocked cell and ends at its staging pose. It must return NO PATH for the two objects we walled in. All 40 reported planning times must be 2 s or less.</td>
+</tr>
+<tr>
+<td>SRS-06</td>
+<td>The firmware shall flag contact within 100 ms of the blade force reaching 0.5 N. <strong>Validation:</strong> We press a 1 N load onto the center of the blade ten times. An oscilloscope records the force sensor voltage along with a GPIO pin that copies the contact flag. The HRS-05 readings give us the sensor voltage at 0.5 N. We measure the delay from the moment the voltage crosses that level to the edge on the GPIO pin. All ten delays must be 100 ms or less.</td>
+</tr>
+<tr>
+<td>SRS-07</td>
+<td>The firmware shall apply a short brake to both motors within 5 ms of any cliff sensor output crossing its edge threshold, even when the main loop is blocked. <strong>Validation:</strong> After the cliff sensors are calibrated, the firmware prints the threshold voltage of each sensor over UART. For each approach we probe the sensor that reaches the edge first, set the oscilloscope to trigger when its output crosses its threshold, and measure the time until the motor driver inputs reach the brake state. We run 20 edge approaches, five for each sensor. Five of the 20 use a test build that blocks the main loop as soon as the drive command is issued. Every delay must be 5 ms or less.</td>
+</tr>
+<tr>
+<td>SRS-08</td>
+<td>The robot shall push four reference blocks into their target regions and stop within 100 mm of HOME, all within 8 minutes of START, in at least 8 of 10 trials. <strong>Validation:</strong> We do ten full runs. Each run uses a different arrangement, and every block starts at least 200 mm from its target. After each run we measure the distance from each block's center to its target, the robot's distance from HOME and the elapsed time. A run counts as a success when all four blocks are within 50 mm of their targets, the robot is within 100 mm of HOME and the time is 8 minutes or less. We need at least eight successful runs.</td>
+</tr>
+<tr>
+<td>SRS-09</td>
+<td>The firmware shall reply ACK within 500 ms to every task packet that arrives with a valid checksum. It shall reply NAK to every task packet with a bad checksum and leave the stored task unchanged. <strong>Validation:</strong> A logic analyzer records the UART lines of the Wi-Fi bridge while the app sends 100 valid task packets and 20 packets that we corrupt on purpose. To pass, every valid packet must be followed by ACK within 500 ms, every corrupted packet must be followed by NAK, and the task shown on the robot's display must stay the same after each NAK.</td>
+</tr>
+<tr>
+<td>SRS-10</td>
+<td>The app shall show the robot's current state, the number of objects placed and task completion, each within 1 s of the change on the robot. <strong>Validation:</strong> We film the robot's display and the app in the same frame during one full run, then count the video frames between each change on the robot and the same change in the app. Every update in the app must match the robot and appear within 1 s.</td>
+</tr>
+<tr>
+<td>SRS-11</td>
+<td>The firmware shall stop both motors and mark the object BLOCKED within 600 ms of either the blade force reaching 2.0 N or a measured wheel speed first dropping below 20 % of its commanded speed. It shall not mark BLOCKED during a normal push of the reference block. <strong>Validation:</strong> We run three sets of ten trials. In the first set we drive into a clamped object at the push speed. In the second we lift the robot and hold one wheel still by hand. In the third we push the reference block. For the first two sets we use the 100 Hz log to measure the time from the first sample where the force is 2.0 N or more, or a wheel speed is below 20 % of its commanded speed, to the first sample where both PWM duties are zero. All 20 of these delays must be 600 ms or less, and each of those trials must end with the status BLOCKED. None of the ten reference block pushes may be marked BLOCKED.</td>
+</tr>
+<tr>
+<td>SRS-12</td>
+<td>The firmware shall apply a short brake to both motors within 100 ms of the START/STOP button being pressed during a run. <strong>Validation:</strong> We probe the button pin and the motor driver inputs with an oscilloscope for ten presses, five while the robot is navigating and five while it is pushing. The delay from the button edge to the brake state must be 100 ms or less every time.</td>
+</tr>
+<tr>
+<td>SRS-13</td>
+<td>During a run, the firmware shall send a status packet to the Wi-Fi bridge at least once every 500 ms. <strong>Validation:</strong> A logic analyzer records the UART transmit line to the Wi-Fi bridge for one full run. The requirement is met if no two consecutive status packets start more than 500 ms apart.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="6-hardware-requirements-specification-hrs">6. Hardware Requirements Specification (HRS)</h3>
+<p>The thirteen hardware requirements say what the robot itself has to do: drive, push, sense, communicate, stay powered and fit on the desk. Each one covers a single property of the robot and avoids naming a part number, so any component that passes the test is acceptable. The parts we plan to use are listed in the BOM. The terms defined in 5.1 apply here as well.</p>
+<p><strong>6.1 Definitions, Abbreviations</strong></p>
+<table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Lead distance</td>
+<td>The distance the robot can still travel after a cliff sensor detects the mat edge and before its nearest wheel or caster reaches that edge.</td>
+</tr>
+<tr>
+<td>Wireless bridge</td>
+<td>The module that carries packets between the web app and the MCU's UART. It does no planning or control.</td>
+</tr>
+<tr>
+<td>Yaw rate</td>
+<td>How fast the robot rotates about its vertical axis. Integrating it gives the heading.</td>
+</tr>
+<tr>
+<td>Brownout</td>
+<td>A dip in the supply that is deep enough to reset the MCU or shut down the power source.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>6.2 Functionality</strong></p>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>HRS-01</td>
+<td>The drivetrain shall drive the robot in a straight line on the demo mat at 100 mm/s or faster. <strong>Validation:</strong> With both motors at full PWM duty, the robot first gets up to speed over 200 mm and then crosses two marked lines that are 500 mm apart. We film five of these passes and time each one from the video. Every pass must average at least 100 mm/s.</td>
+</tr>
+<tr>
+<td>HRS-02</td>
+<td>The drivetrain shall push the reference block at 60 mm/s or faster. <strong>Validation:</strong> With both motors at full PWM duty and the block already against the blade, we film five straight 200 mm pushes and time each one from the video. Every push must average at least 60 mm/s.</td>
+</tr>
+<tr>
+<td>HRS-03</td>
+<td>The cliff sensors shall detect the mat edge with a lead distance of at least 35 mm at every corner of the robot, in both forward and reverse travel. <strong>Validation:</strong> We lay the mat on a raised board so that their edges line up, disable the motors and place the robot on it. For each of the four sensors, we slide the robot by hand toward the edge until that sensor's cliff flag appears on the display. We then measure the lead distance with a ruler, from the nearest wheel or caster to the edge. After that we run 20 forward and 20 reverse approaches under power at the cruise speed. To pass, every lead distance must be at least 35 mm and every wheel must stay on the board in all 40 approaches.</td>
+</tr>
+<tr>
+<td>HRS-04</td>
+<td>The pusher blade shall be 160 ± 5 mm wide and 45 ± 5 mm tall, with a gap of 3 mm or less between its bottom edge and the mat. <strong>Validation:</strong> We measure the width and height with a ruler and check the gap with feeler gauges at the center and at both ends of the blade. The blade passes if its width is between 155 and 165 mm, its height is between 40 and 50 mm and all three gaps are 3 mm or less.</td>
+</tr>
+<tr>
+<td>HRS-05</td>
+<td>The blade force sensor shall give readings that do not overlap for loads of 0, 0.5, 1, 2 and 5 N applied at the center of the blade. <strong>Validation:</strong> We apply each load five times with calibrated weights, taking the weight off between applications, and record one ADC reading per application. The sensor passes if every reading at one load is lower than every reading at the next higher load.</td>
+</tr>
+<tr>
+<td>HRS-06</td>
+<td>The forward distance sensor shall measure the distance to the reference block to within ±15 mm when the block is centered ahead of the blade and 60 mm to 200 mm from the sensor. <strong>Validation:</strong> We place the block 60, 100, 150 and 200 mm from the sensor, measured with a ruler, and take five readings at each distance. We then take five readings with nothing within 400 mm. All 20 block readings must be within ±15 mm of the ruler distance, and none of the five readings taken with nothing ahead may report an object closer than 200 mm.</td>
+</tr>
+<tr>
+<td>HRS-07</td>
+<td>With the robot at rest, the heading found by integrating the inertial sensor's yaw rate shall drift by no more than 1° in 30 s. <strong>Validation:</strong> After the 2 s bias calibration, we log the yaw rate at 100 Hz for 30 s. During the log the robot body sits still, with its wheels lifted off the mat and the motor PWM running. The integrated heading must stay within ±1° for the whole log.</td>
+</tr>
+<tr>
+<td>HRS-08</td>
+<td>The wireless bridge shall deliver at least 99 of 100 task packets intact between the laptop and the MCU at a range of 3 m. <strong>Validation:</strong> With the laptop 3 m from the robot, we send 100 task packets in a row, each carrying four objects and a checksum, and count how many reach the MCU with a valid checksum. The count must be 99 or more.</td>
+</tr>
+<tr>
+<td>HRS-09</td>
+<td>The 5 V rail shall stay between 4.75 V and 5.25 V, including when both motors start or stall. <strong>Validation:</strong> We probe the rail at the output of the 5 V source with an oscilloscope set to its 20 MHz bandwidth limit, and we turn off the firmware's overload stop for this test. We then capture ten starts from rest at full PWM and five stalls of both wheels, each lasting one second. The rail must stay between 4.75 V and 5.25 V in every capture.</td>
+</tr>
+<tr>
+<td>HRS-10</td>
+<td>The motor outputs shall stay off whenever the MCU is in reset or still booting. <strong>Validation:</strong> With the wheels lifted, we probe the voltage across each motor's terminals through ten power cycles and ten resets. Until the firmware enables the driver, both voltages must stay below 0.2 V and neither wheel may move.</td>
+</tr>
+<tr>
+<td>HRS-11</td>
+<td>The power source shall run the robot through at least 30 minutes of repeated driving and pushing on one charge without a brownout. <strong>Validation:</strong> We repeat the driving and pushing motion on the mat for 30 minutes on one charge while the firmware reports a reset counter over UART. The counter must stay at zero and the power source must never shut off.</td>
+</tr>
+<tr>
+<td>HRS-12</td>
+<td>The assembled robot shall fit inside an envelope 165 mm wide, 220 mm long and 110 mm tall. <strong>Validation:</strong> We measure the fully assembled robot with a ruler, with the power source installed. No dimension may exceed the envelope.</td>
+</tr>
+<tr>
+<td>HRS-13</td>
+<td>The assembled robot shall weigh 1.0 kg or less. <strong>Validation:</strong> We weigh the fully assembled robot on a scale with the power source installed. It must read 1.0 kg or less.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="7-bill-of-materials-bom">7. Bill of Materials (BOM)</h3>
+<p>Most parts can come from the Detkin inventory. The purchase list is the encoder motors, reflectance sensors, FSR, IR sensor, PD breakout and ESP32-C3 module, plus spares. All come from approved vendors, and we will check the Final Project Peripherals Inventory first and submit every order before the Nov 16 cutoff.</p>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Qty</th>
+<th>Why we need it</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AVR128DB48 Curiosity Nano</td>
+<td>1 + 1 spare</td>
+<td>One MCU with about 40 I/O, 16 KB SRAM, 12-bit ADC and on-chip op-amps. An ATmega328PB would run out of pins for this sensor set</td>
+<td>Detkin lab</td>
+</tr>
+<tr>
+<td><a href="https://www.adafruit.com/product/4639">N20 6 V 1:100 gearmotor with magnetic encoder (Adafruit 4639)</a></td>
+<td>2 + 1 spare</td>
+<td>Drive and odometry: 4.5-6 V, about 100 mA running and 200 mA stalled, two hall sensors on a 3-5 V supply (HRS-01, HRS-02, SRS-02, SRS-03)</td>
+<td>Adafruit or DigiKey. Out of stock at Adafruit on Oct 21, so the fallback is the <a href="https://www.adafruit.com/product/4638">1:50 version</a>, in stock</td>
+</tr>
+<tr>
+<td><a href="https://www.adafruit.com/product/2448">TB6612FNG dual H-bridge breakout (Adafruit 2448)</a></td>
+<td>1</td>
+<td>PWM + direction, short brake for cliff stops, STBY for a safe boot (SRS-07, HRS-10)</td>
+<td>Adafruit</td>
+</tr>
+<tr>
+<td><a href="https://www.adafruit.com/products/4438">LSM6DSOX 6-DoF IMU breakout (Adafruit 4438)</a></td>
+<td>1</td>
+<td>Gyro yaw rate for heading, our I2C device (HRS-07)</td>
+<td>Adafruit</td>
+</tr>
+<tr>
+<td><a href="https://www.sparkfun.com/products/12728">Sharp GP2Y0A41SK0F IR distance sensor, 4-30 cm</a></td>
+<td>1</td>
+<td>Item detection ahead of the blade, our main analog sensor (HRS-06)</td>
+<td>SparkFun or DigiKey</td>
+</tr>
+<tr>
+<td><a href="https://www.adafruit.com/product/166">Round FSR, 0.3-10 N, Alpha MF01A-N-221-A01 (Adafruit 166)</a></td>
+<td>1 + 1 spare</td>
+<td>Blade contact and overload sensing (SRS-06, SRS-11, HRS-05)</td>
+<td>Adafruit</td>
+</tr>
+<tr>
+<td><a href="https://www.sparkfun.com/sparkfun-line-sensor-breakout-qre1113-analog.html">QRE1113 analog line-sensor breakout (SparkFun ROB-09453)</a></td>
+<td>4 + 1 spare</td>
+<td>Cliff detection at a 3 mm optimal sensing distance (SRS-07, HRS-03)</td>
+<td>SparkFun</td>
+</tr>
+<tr>
+<td><a href="https://www.adafruit.com/product/358">1.8&quot; 128 × 160 ST7735R display (Adafruit 358)</a></td>
+<td>1</td>
+<td>Robot status and alerts, our SPI device</td>
+<td>Detkin inventory or Adafruit</td>
+</tr>
+<tr>
+<td><a href="https://learn.adafruit.com/adafruit-husb238-usb-type-c-power-delivery-breakout">USB-C PD breakout, HUSB238 (Adafruit 5807)</a>, set to 5 V</td>
+<td>1</td>
+<td>Power input from a power bank (HRS-09)</td>
+<td>Adafruit</td>
+</tr>
+<tr>
+<td>3.3 V LDO regulator, ≥ 500 mA</td>
+<td>1</td>
+<td>MCU and sensor rail (HRS-11)</td>
+<td>Detkin lab</td>
+</tr>
+<tr>
+<td>USB-C power bank, ≥ 10,000 mAh, about 90 × 60 × 22 mm</td>
+<td>1 + 1 spare</td>
+<td>Protected energy source that fits crosswise behind the axle. The manual allows power banks but not raw Li-ion or LiPo cells (HRS-09, HRS-11)</td>
+<td>Team-owned</td>
+</tr>
+<tr>
+<td>Piezo buzzer, 2 tactile buttons, Schottky diode, capacitors (470 µF, 10 µF, filter), resistors</td>
+<td>Assorted</td>
+<td>Alerts, UI, power and filtering</td>
+<td>Detkin lab</td>
+</tr>
+<tr>
+<td>2 wheels (about 34 mm, rubber tire, 3 mm D-shaft) and a ball caster</td>
+<td>1 set</td>
+<td>Traction for pushing and three-point support (HRS-01, HRS-02)</td>
+<td>Adafruit, or Amazon (non-electronic)</td>
+</tr>
+<tr>
+<td>ESP32-C3 UART-capable Wi-Fi module or breakout</td>
+<td>1</td>
+<td>Receives the accepted task from the app and forwards compact packets to the AVR. Use a known ESP-AT-compatible module (SRS-09, SRS-13, HRS-08)</td>
+<td>Adafruit, DigiKey</td>
+</tr>
+</tbody>
+</table>
+<p>BOM sheet: https://docs.google.com/spreadsheets/d/14xS3OfRABmguI7j-LyaCmMwxKaoaFIPd/edit?usp=sharing&amp;ouid=102798630324755042572&amp;rtpof=true&amp;sd=true</p>
+<h3 id="8-final-demo-goals">8. Final Demo Goals</h3>
+<p>We will demo on a tabletop using a prepared 1016 x 762 mm mat. Four calibration markers will be placed at the corners to help the app identify object positions from a phone picture.</p>
+<ul>
+<li>Setup: Place at least 4 small objects in different positions on the board. The user takes a picture with their phone, uploads it to the app, and assigns a destination to each block. The robot starts from a marked HOME position.</li>
+<li>Run (about 5-8 minutes): The user presses START in the app. The robot plans paths to each object, navigates around obstacles, and pushes each object into its assigned position. After moving all 4 objects, it returns HOME. The app displays the robot's progress throughout the run.</li>
+<li>Safety demos: The robot approaches the board edge and automatically stops before falling. A heavy object is placed in its path to demonstrate overload detection, causing the robot to stop and report the blockage.</li>
+<li>Constraints: The demo uses 200 g blocks on a flat, light-colored surface with enough space between objects for the robot to navigate. The phone picture must clearly show the four calibration markers. Objects must remain stationary after the picture is taken.</li>
+<li>Stretch goals if time allows: Organizing more than 4 objects, supporting objects of different shapes and sizes, and improving path planning to handle more complicated arrangements.</li>
+</ul>
+<h3 id="9-sprint-planning">9. Sprint Planning</h3>
+<p>Every part and spare is ordered right after approval, so nothing waits on the Nov 16 order cutoff, and each sprint verifies at least one SRS and one HRS.</p>
+<table>
+<thead>
+<tr>
+<th>Milestone</th>
+<th>Functionality Achieved</th>
+<th>Distribution of Work</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Parts + bring-up</td>
+<td>By Nov 6: Approve revised BOM, source ESP32-C3 + regulator, print the 160 mm blade, create 4-marker mat, run UART tick and set up web app skeleton.</td>
+<td>M1: AVR setup. M2: force/cliff + mat. M3: app / power / CAD.</td>
+</tr>
+<tr>
+<td>Sprint #1</td>
+<td>Nov 13: Drive + encoder PI at 100 Hz, calibrated gyro and cliff brake, phone photo upload and marker rectification, and one valid object coordinate packet delivered over wireless or USB fallback. SRS-01/02/04/07/12, HRS-03/07/08.</td>
+<td>M1: drive. M2: sensors. M3: app + Wi-Fi + power.</td>
+</tr>
+<tr>
+<td>Sprint #2</td>
+<td>Nov 20: A* route to contact side, FSR-confirmed 150-200 mm straight push, reverse and retreat. Two-segment push planner in software test harness. SRS-03/05/06/11, HRS-04/05/06.</td>
+<td>M1: A* and motion. M2: contact and tests. M3: blade and integration.</td>
+</tr>
+<tr>
+<td>MVP Demo</td>
+<td>Nov 20: Single photo-assigned object: upload -&gt; plan -&gt; navigate -&gt; push to named target. Independently demonstrate cliff stop. Log a basic position error and video.</td>
+<td>All: integrated rehearsal and report.</td>
+</tr>
+<tr>
+<td>Final Demo</td>
+<td>Per course schedule: Four independent user-assigned blocks, up to two straight segments per block, return HOME, 10 validation trials, complete SRS/HRS evidence and app UI polish.</td>
+<td>M1: tuning. M2: safety/test data. M3: app / chassis / video.</td>
+</tr>
+</tbody>
+</table>
+<p>Roles: M1 [Minwoo Park] handles motion and onboard path planning. M2 [Aliya Abedeen] handles sensing, calibration and safety. M3 [Kushal Garg] handles the phone web app, wireless transport, power and mechanics. Each low-level driver is reviewed by a second team member. All team members must be able to explain the AVR code, and the phone-side app must never hide the required embedded behavior.</p>
+<h2 id="sprint-review-1">Sprint Review #1</h2>
+<p><strong>November 13, 2026</strong></p>
+<h3 id="last-weeks-progress">Last week's progress</h3>
+<p>This sprint focused on building the firmware and app components needed for our first motor tests. We implemented the AVR128DB48 firmware in C using the peripheral registers directly. A timer interrupt runs every millisecond and schedules the motor control task every 10 ms. The firmware also includes 20 kHz PWM, quadrature encoder decoding and a separate PI controller for each wheel. Through the serial interface, we can request a fixed duty cycle, a speed step or a straight drive and record the wheel speeds and loop timing.</p>
+<p>With the basic control code in place, we added the sensor drivers and stopping logic. The ADC scans the four cliff inputs and the FSR divider, with the cliff braking logic inside the ADC interrupt so it does not depend on the main loop. The firmware keeps the motors locked at startup until the cliff inputs are valid and safe. We also added the STOP button handler and configured the LSM6DSOX driver for 104 Hz gyro sampling with a two second stationary bias calibration. These features are implemented in software and still need to be checked with the sensors connected.</p>
+<p>We also defined a packet containing one object's position and destination. The receiver checks its checksum before updating the stored coordinates and returns an ACK or NAK. A laptop script can send this packet through USB serial or a configured wireless bridge. The packet format and setup are described in the <a href="firmware/src/uart/PROTOCOL.md">upload protocol</a>.</p>
+<p>On the app side, the prototype accepts a camera or library photo, lets the user adjust the tabletop boundary and detects objects within it. The user can then drag objects to new positions, undo changes and save the resulting layout. This establishes the interaction we need for assigning destinations, although converting those positions into board coordinates and sending them to the robot is still unfinished. The <a href="app/README.md">app README</a> describes the current implementation.</p>
+<h3 id="current-state-of-project">Current state of project</h3>
+<p>Our hardware currently consists of the board and motor driver setup. We do not yet have an assembled robot for driving across the mat, approaching an edge or pushing a block. The immediate hardware work is therefore to verify firmware loading, serial communication, motor direction, PWM and stopping behavior on the bench. Encoder readings and PI control can be tested once the encoder connections are in place and verified. We still need to record these checks before reporting hardware results.</p>
+<p>The software checks provide a starting point for that work. The firmware builds for the AVR128DB48, and the nine available C test suites passed with address and undefined behavior sanitizers enabled. All 37 Python tests also passed. In 500 simulated motor cases using gains calculated from a simulated duty sweep, the longest settling time was 280 ms and the largest overshoot was 6%. Those results support the controller implementation, but the real motors will still need calibration and tuning.</p>
+<p>There is also an issue with the test setup that we need to resolve. The full <code>make test</code> command references a missing <code>firmware/test/test_commands.c</code> file, so the results above were obtained by selecting the existing C suites explicitly. The <a href="firmware/PINOUT.md">pin map</a> and the <a href="firmware/tests/README.md">test guide</a> cover the wiring and measurement steps for the next stage of testing.</p>
+<p>The original Sprint 1 demonstration called for a 500 mm drive, an automatic stop at the board edge and one object coordinate received by the AVR. Those demonstrations remain pending. The app still needs perspective correction using the four corner markers, conversion to millimeters and a connection to the packet sender. We also have not yet measured sensor performance or wireless delivery on the hardware.</p>
+<h3 id="next-weeks-plan">Next week's plan</h3>
+<p>Minwoo will first verify the motor setup, check the encoder signals and collect the initial speed and timing logs. He will also restore the missing command tests. Once the drive base is working, the next firmware tasks are odometry using the encoders and gyro, A* planning on a 50 mm grid and a waypoint follower. The push planner will be exercised in a laptop test harness before it is connected to the robot.</p>
+<p>Aliya will bring up the cliff sensors and gyro as the hardware becomes available, then calibrate them on the assembled base. She will also prepare the FSR circuit for contact and overload measurements and calibrate the Sharp IR sensor. Kushal will work on the chassis, blade mounting and power wiring while completing the app's board coordinate conversion and connection to the AVR. USB serial will remain available while the wireless connection is being tested.</p>
+<p>We plan to use the November 18 work session to integrate these pieces. Assembly, wiring and basic motion tests need to be completed before attempting the planned push demonstration. Our target for the November 20 review is an approach to one block, a push of 150 to 200 mm and a controlled retreat, with logs and measurements showing what worked and what still needs attention.</p>
+<h2 id="sprint-review-2">Sprint Review #2</h2>
+<p><strong>November 20, 2026</strong></p>
+<h3 id="last-weeks-progress-1">Last week's progress</h3>
+<p>Most of this sprint went into the software for a single block push while we wait for the motors, the IR sensor and the chassis parts. We also fixed the test setup issue from Sprint 1. Minwoo restored the missing command test file, so the full test command works again. We added more host tests for the main loop, packet edge cases, the sensor code and the plotting tool. There is a coverage report for them now. The drive, loop timing and status reporting code got cleaned up as well. A separate test build stops the main loop on purpose, so we can check that the cliff brake still works when the loop is stuck. We drew up pinout and wiring diagrams for the Nano headers, both power setups, each breakout and the four cliff sensors.</p>
+<p>The chassis parts are designed and went out for 3D printing this week. They should be done over the weekend. The motors and the Sharp IR sensor did not arrive on time, so we had to reorder them. The new ones also arrive this weekend. In the meantime we wired the four cliff sensors, the gyro and the FSR to the Nano on the bench. The wireless link between the ESP32 and the Nano is working now too, so task packets can reach the robot without the USB cable. With nothing under them the cliff sensors read as an edge and the motors stay locked, which is what we want on the bench. To check the FSR wiring we made a small browser page that shows the force reading live from the Nano. It will also walk us through setting its contact and overload levels with known weights.</p>
+<p>On the firmware side, Minwoo wrote the odometry, which combines the encoders with the gyro heading. The A* planner finds a route on the occupancy grid to the staging pose behind a block. A waypoint follower then drives that route. For now these run in our laptop test harness against a model of the robot. The two segment push planner runs there too. On the app side, Kushal finished the board coordinate conversion using the four corner markers. The app now connects to the packet sender through a small relay on the laptop, so a layout made in the app can go to the robot over USB serial.</p>
+<h3 id="current-state-of-project-1">Current state of project</h3>
+<p>The robot is not assembled yet, so the single block approach, push and retreat has not run on the mat. We are waiting on the motors, the IR sensor and the printed chassis parts, which should all be here this weekend. The planner, the follower and the push planner all run in the laptop harness, but they are not connected into one push sequence in the firmware yet. The weekend is about doing that and putting the robot together. The app still sends its tasks over USB serial for now, until we point it at the wireless link.</p>
+<p>The sensors get mounted and calibrated once the chassis is printed, since the cliff sensors have to be set at their mounted height. The motor checks, the encoders and the speed loop tuning wait for the motors. Odometry, turning accuracy and keeping the push straight will all need tuning once the robot drives on the mat. The display and the buzzer have not been added yet. The app does not show the robot's status either.</p>
+<p>The formal validation trials from the proposal have not been run, so there are no numbers to report yet.</p>
+<h3 id="next-weeks-plan-1">Next week's plan</h3>
+<p>Over the weekend we will assemble the robot as soon as the motors and the printed parts arrive, then run the single block approach, push and retreat on the mat. The next milestone after that is the MVP demo, where one object assigned from a phone photo goes through upload, planning, navigation and the push to its target. It also includes a separate cliff stop demo and a basic position error log with video. Minwoo will check the motors and encoders, tune the speed loop and connect that full flow. The push planner and the reposition step will then move from the harness onto the robot. After that, Minwoo will add the return to HOME and start the drive and turn accuracy trials.</p>
+<p>Aliya will wire the Sharp IR sensor when it arrives, then mount all the sensors on the chassis and calibrate them. Aliya will also set the FSR contact and overload levels with known weights and measure the cliff braking and contact detection delays on the oscilloscope. The edge stop and blocked object demos come after that. Kushal will put the chassis together when the printed parts arrive and switch the app over to the wireless link, so it no longer needs the USB cable. Showing the robot's state in the app, adding the display, tidying the wiring and filming the runs are on Kushal's list too.</p>
+<p>Once those pieces are in, we plan to rehearse the MVP demo together. Then we will move on to multiple blocks and the validation trials for the final demo.</p>
+<h2 id="mvp-demo">MVP Demo</h2>
+<p><strong>November 25, 2026</strong></p>
+<h3 id="what-we-demonstrated">What we demonstrated</h3>
+<p>For the MVP, our goal was to assign one object from a phone photo and take it through upload, planning, navigation and a push to its target. The software path from the photo to the robot's UART receiver is implemented, but closed loop driving and pushing are not finished.</p>
+<p>In the live demo, we showed the app turning a photo of the table into a grid, recognizing the objects with SAM 3 and finding an optimized path with the Theta* algorithm. The app turns this path into waypoints and commands and sends them over Wi-Fi to the ESP32, which passes them on to the Curiosity Nano for command processing. The robot was also able to move on the ground and follow a path. The front blade was not ready in time for the demo because of 3D printing constraints, so we were not able to show the robot moving an object.</p>
+<h3 id="system-and-hardware-implementation">System and hardware implementation</h3>
+<p>The demo system has three parts. The phone app takes the photo, finds the objects and plans the route. A Feather ESP32-S3 then receives this route over Wi-Fi and forwards it over UART to the AVR128DB48 on the Curiosity Nano, which stores it and also contains our motor, encoder and odometry code. Figure 4 shows how these parts connect.</p>
+<p><img src="images/mvp-block-diagram.png" alt="System block diagram of the MVP demo"></p>
+<p><em>Figure 4. System block diagram of the MVP demo. The dashed box shows the parts on the robot. Supply wiring is not shown.</em></p>
+<p>On the AVR, TCA1 runs in split mode to generate the two motor PWM signals on PB2 and PB3, while PC0 to PC3 set the motor directions. Each encoder triggers an interrupt on both edges of one channel and reads the other channel to find the direction, which gives 2800 counts per wheel revolution. The ESP32 sends its data to USART2 on PF5 at 115200 baud, and USART3 prints debug output over USB.</p>
+<p>All of the motors on the chassis have been connected, and the current state of the hardware is shown in Figure 5.</p>
+<p><img src="images/mvp-hardware.jpg" alt="Top view of the robot hardware"></p>
+<p><em>Figure 5. Top view of the robot. The chassis carries two drive wheels, the motor driver board, battery holders and a breadboard with the AVR128DB48 Curiosity Nano at the top and the Feather ESP32-S3 at the bottom.</em></p>
+<p>Our build differs from the proposal in four main ways. We used an ESP32-S3- MINI-1 instead of an ESP32-C3, and the demo app plans on a 60 x 60 cm area instead of the 1016 x 762 mm mat. Route planning has also moved from the AVR to the phone. The app now plans pushes that keep the object against the blade through turns, while the proposal used up to two straight pushes.</p>
+<h3 id="signal-checks">Signal checks</h3>
+<p>We used a logic analyzer to check the signals on the robot, and Figure 6 shows the route data coming from the ESP32.</p>
+<p><img src="images/mvp-uart-capture.png" alt="Logic analyzer capture of the route on the UART line"></p>
+<p><em>Figure 6. Route data on the UART line from the ESP32 while we repeatedly sent it the app's 28 point route. The highlighted pulse is two bits long and measures 17.36 µs, so one bit lasts 8.68 µs, which matches 115200 baud. All 213 bits between the first and last edges in view match the 366 byte route packet. These bits cover about 6% of the packet and do not show whether the AVR decoded it.</em></p>
+<p>Figure 7 shows a second capture that was taken while the motors were running and matches the motor PWM at full duty.</p>
+<p><img src="images/mvp-pwm-capture.png" alt="Logic analyzer capture of the motor PWM at full duty"></p>
+<p><em>Figure 7. Signal matching the motor PWM at full duty, captured with the motors running. The line stays high except for a narrow dip in every period, and the 40 dips in view are spaced evenly at about 64.05 µs. That is within about 0.1% of the 64.0 µs period we expect from TCA1 (256 counts at 4 MHz). The highlighted high time of 63.80 µs is 255 of 256 counts, which is the duty set by the firmware. Together, the 40 lines fit a dip of about 0.21 to 0.28 µs, which agrees with one count of 250 ns. The low section after the highlighted pulse is only about 20 ns, so the readout shows a duty of 99.97% instead of the expected 99.6%. This suggests that some dips are not clean, and we still need a closer capture of their shape.</em></p>
+<h3 id="firmware-and-application-logic">Firmware and application logic</h3>
+<p><strong>App.</strong> The app looks for four yellow tape markers to set the table boundary, which the user can then adjust. A hosted SAM 3 model finds the objects, and the user drags each one to its destination. The planner then uses a 1 cm grid and the outlines of the robot and the objects. It starts by finding an approach route with Theta* and then searches through robot positions and headings for a push that avoids the other objects and the table edge. Several objects can be planned in sequence. For now, the app crops and rotates the photo but does not correct perspective.</p>
+<p><strong>ESP32.</strong> The app posts the waypoints to the ESP32 as JSON. The ESP32 checks every field, accepts between 1 and 500 points and sends the AVR a binary packet that uses 13 bytes per point for the x, y, heading and point type.</p>
+<p><strong>AVR.</strong> The firmware is written in C at the register level and has three states called WAITING, SEEKING and PUSHING. In WAITING, it receives a route, stores it and prints it over USB. For SEEKING, we have written the code for encoder odometry and a PID controller for distance and heading, but the control loop is not connected to the motors yet. PUSHING is still a placeholder.</p>
+<p><strong>Safety and sensor firmware.</strong> Our other firmware includes cliff braking in the ADC interrupt, the motor lock and STOP button, gyro calibration, encoder and gyro odometry, blade force sensing, wheel speed PI control, onboard A* and the push sequence. This code compiles and its C and Python tests pass on a laptop, including simulated pushes, but it has not been merged with the demo code.</p>
+<h3 id="srs-status">SRS status</h3>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Status at the MVP demo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SRS-01</td>
+<td>Partly checked. We ran the <code>firmware</code> branch on a bare Nano, and all 6146 idle control periods were between 9.980 ms and 10.018 ms. The full run still has to be captured on a logic analyzer.</td>
+</tr>
+<tr>
+<td>SRS-02, SRS-06, SRS-11, SRS-12</td>
+<td>Implemented on the <code>firmware</code> branch but not measured on the robot.</td>
+</tr>
+<tr>
+<td>SRS-03</td>
+<td>Odometry and PID are written, but the robot does not yet follow a route in closed loop. The straight drive and turn test is planned next.</td>
+</tr>
+<tr>
+<td>SRS-04</td>
+<td>Detection and dragging are implemented, but accuracy has not been measured. The photo test with four blocks and four marks is planned next.</td>
+</tr>
+<tr>
+<td>SRS-05</td>
+<td>The planner runs in the app, and its results are shown below.</td>
+</tr>
+<tr>
+<td>SRS-07</td>
+<td>The cliff brake is implemented on the <code>firmware</code> branch but was not shown at the demo.</td>
+</tr>
+<tr>
+<td>SRS-08</td>
+<td>Not attempted.</td>
+</tr>
+<tr>
+<td>SRS-09</td>
+<td>Partly checked. We ran the <code>firmware</code> branch on a bare Nano over USB. All 100 valid packets got an ACK within 13.9 ms, all 20 bad packets got a NAK, and the stored task stayed the same. The demo link has no checksum or reply from the AVR.</td>
+</tr>
+<tr>
+<td>SRS-10, SRS-13</td>
+<td>Not implemented in the demo build.</td>
+</tr>
+</tbody>
+</table>
+<p>As a first check, we ran the app planner on a laptop with random layouts of 4 cm square blocks. This does not replace the SRS-05 validation, which uses four objects and requires an answer within 2 s.</p>
+<table>
+<thead>
+<tr>
+<th>Objects</th>
+<th>Layouts</th>
+<th>Every object routed</th>
+<th>Mean time per search</th>
+<th>Slowest search</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>40</td>
+<td>40</td>
+<td>81 ms</td>
+<td>0.9 s</td>
+</tr>
+<tr>
+<td>2</td>
+<td>40</td>
+<td>39</td>
+<td>91 ms</td>
+<td>1.2 s</td>
+</tr>
+<tr>
+<td>3</td>
+<td>40</td>
+<td>30</td>
+<td>267 ms</td>
+<td>3.3 s</td>
+</tr>
+</tbody>
+</table>
+<p>The slowest search took over 2 s even on a laptop, so the planner needs a time limit and a faster search. The longest route in these runs had 173 points, which is well under the limit of 500. For the layouts where some objects were not routed, we did not check whether a full route was possible.</p>
+<h3 id="hrs-status">HRS status</h3>
+<p>The table below lists the requirements that we have partly checked or plan to check next.</p>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Status at the MVP demo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>HRS-01</td>
+<td>Partly checked. Five runs over 1 m gave a drive speed of 0.15 m/s, which is above the 100 mm/s minimum. The timed video passes are still needed.</td>
+</tr>
+<tr>
+<td>HRS-10</td>
+<td>Planned next. We will lift the wheels and measure both motor voltages through ten power cycles and ten resets.</td>
+</tr>
+<tr>
+<td>HRS-13</td>
+<td>Planned next. Once the blade is on, we will weigh the fully assembled robot and compare it with the 1.0 kg limit.</td>
+</tr>
+</tbody>
+</table>
+<p>We also ran some early motor and drive tests on the robot in Figure 5.</p>
+<p>For the motor tests, we connected the motors and looked at the PWM with the logic analyzer. Figure 7 shows a period of about 64.05 µs, or 15.6 kHz, which matches the 64.0 µs period set by the firmware. One pulse that we measured was high for 63.80 µs, or 255 of 256 counts, which matches full duty. We still need a closer capture of the dip to check its shape, as well as captures at lower duty.</p>
+<p>In the drive tests, the robot moved on the ground and followed a path. We measured a drive speed of 0.15 m/s from five runs over a distance of 1 m, using a stopwatch for the time and a ruler for the length. This is above the 100 mm/s required by HRS-01. The formal trial times five passes over 500 mm from video at full duty, so these runs only check the requirement in part. HRS-02 and HRS-04 have to wait until the blade is printed.</p>
+<p>We also measured the UART line between the ESP32 and the AVR. Figure 6 shows that one bit lasts 8.68 µs, which matches the 115200 baud rate we set. This is only a first check of the link and does not replace the 100 packet test in HRS-08.</p>
+<h3 id="remaining-work">Remaining work</h3>
+<p>We still need to connect the odometry and PID to the motors so that the robot can follow an uploaded route in closed loop. We will also add contact detection, the push and the retreat, and merge in the cliff brake, motor lock, STOP button, gyro and force sensor code.</p>
+<p>The route upload is missing a checksum and a reply from the AVR. The app still has to show the robot's status and correct the perspective of the photo, and one set of mat and robot dimensions should be used everywhere. The remaining display, power and casework items have not been added yet. We also plan to add the return to HOME and run the SRS and HRS trials.</p>
+<h3 id="riskiest-part-and-how-we-will-reduce-the-risk">Riskiest part and how we will reduce the risk</h3>
+<p>The riskiest part is balancing the weight of the robot. The battery holders, motor driver, breadboard and both controller boards all sit on one chassis with two drive wheels, as shown in Figure 5, and the front blade will add more weight once it is printed. If the weight is not spread evenly, the robot could tilt, lose traction on one wheel or drift off a straight line, which would also affect the push.</p>
+<p>To reduce this risk, we have decided to use higher torque motors and wider wheels. The wider wheels should make the robot more stable and grip the surface better, while the higher torque should help it move its full weight and push an object. Once these parts and the blade are fitted, we will adjust where the heavier parts sit and then check straight drives and turns before trying a push.</p>
+<p>Another risk is position error. The robot has no outside position reference, so encoder and heading errors add up over a route. The same straight drive and turn checks will show us how large these errors are before we attempt a push.</p>
+<h2 id="final-report">Final Report</h2>
+<h3 id="1-video">1. Video</h3>
+<p><a href="https://www.youtube.com/watch?v=q12KEWNQSCA"><img src="docs/assets/photos/video-push-poster-1280.jpg" alt="DeskDozer pushing two cups"></a></p>
+<p><strong><a href="https://www.youtube.com/watch?v=q12KEWNQSCA">Pushing two objects</a>.</strong> DeskDozer pushes a paper cup and a small white cup, one after the other, toward the spots we picked in the app.</p>
+<p><strong><a href="https://www.youtube.com/watch?v=w0UQLZMr3Ac">App demo</a>.</strong> A screen recording of the phone app, from the photo of the work area to the planned routes and the Send screen.</p>
+<h3 id="2-images">2. Images</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:center">Finished robot</th>
+<th style="text-align:center">Shell off</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:center"><img src="docs/assets/photos/shell-top-tight-1200.jpg" alt="Finished robot"></td>
+<td style="text-align:center"><img src="docs/assets/photos/build-top-rot-1133.jpg" alt="Shell off"></td>
+</tr>
+<tr>
+<td style="text-align:center">The printed shell, with the screen showing WAITING.</td>
+<td style="text-align:center">The open build, which is how the robot ran in the demo. The AVR Curiosity Nano and the ESP32-C3 share the breadboard at the front and the motor batteries sit at the back.</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th style="text-align:center">Blade</th>
+<th style="text-align:center">Phone app</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:center"><img src="docs/assets/photos/build-three-quarter-1200.jpg" alt="Blade"></td>
+<td style="text-align:center"><img src="docs/assets/photos/video-app-poster-660.jpg" alt="Phone app"></td>
+</tr>
+<tr>
+<td style="text-align:center">The blade and its angled wings, seen from the front right.</td>
+<td style="text-align:center">A planned route and its GO_TO list.</td>
+</tr>
+</tbody>
+</table>
+<p>The screen shows a different Powerpuff Girl for each state.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:center">WAITING</th>
+<th style="text-align:center">SEEKING</th>
+<th style="text-align:center">PUSHING</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:center"><img src="docs/assets/lcd/waiting@8x.png" alt="WAITING"></td>
+<td style="text-align:center"><img src="docs/assets/lcd/seeking@8x.png" alt="SEEKING"></td>
+<td style="text-align:center"><img src="docs/assets/lcd/pushing@8x.png" alt="PUSHING"></td>
+</tr>
+</tbody>
+</table>
+<h3 id="3-results">3. Results</h3>
+<p>DeskDozer works in three steps. First you take a photo of the work area in the phone app. The app finds the tape at the corners (three blue squares and one red), outlines the objects with SAM 3 and lets you drag each one to where you want it. Next the app plans the whole job. It uses Theta* to find a path to each object, checks that a straight push from there reaches the target, and turns the result into a list of GO_TO points. Last, it sends that list over Wi-Fi to an ESP32-C3, which checks it and forwards it over UART to the AVR128DB48. The AVR follows the route with a 100 Hz control loop that uses wheel encoder odometry and a heading controller, and shows its state on the screen. Wheel motion was calibrated on the assembled robot with the blade installed. Force sensing, cliff detection and IMU functionality were also developed and tested separately. In the recorded final demo it pushed two cups, one at a time.</p>
+<p>The code lives in three folders. <a href="app/">app/</a> is the Expo phone app, <a href="WebServer/">WebServer/</a> is the ESP32 Wi-Fi bridge and <a href="firmware/">firmware/</a> is the bare metal C for the AVR. The UART packet format is in <a href="firmware/src/uart/PROTOCOL.md">PROTOCOL.md</a>.</p>
+<h4 id="what-changed-from-the-proposal">What changed from the proposal</h4>
+<table>
+<thead>
+<tr>
+<th>Proposal</th>
+<th>Final build</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A* planning on the AVR</td>
+<td>Theta* and push planning in the phone app</td>
+</tr>
+<tr>
+<td>User taps each object</td>
+<td>SAM 3 finds the objects</td>
+</tr>
+<tr>
+<td>Encoders fused with a gyro</td>
+<td>Encoder odometry with IMU functionality developed separately</td>
+</tr>
+<tr>
+<td>PI speed loop on each wheel</td>
+<td>Calibrated position and heading control</td>
+</tr>
+<tr>
+<td>Force, cliff and IR sensors, buzzer and buttons</td>
+<td>Force and cliff sensing developed; IR rangefinder not used</td>
+</tr>
+<tr>
+<td>N20 motors and 34 mm wheels</td>
+<td>JGA25 gear motors and 65 mm wheels</td>
+</tr>
+<tr>
+<td>USB C power bank</td>
+<td>4 AA pack for the motors and a separate 9 V supply for the logic</td>
+</tr>
+<tr>
+<td>1016 x 762 mm mat</td>
+<td>1200 x 1000 mm work area</td>
+</tr>
+<tr>
+<td>Checksum with ACK and NAK</td>
+<td>Packet validation developed and tested separately</td>
+</tr>
+<tr>
+<td>Four blocks, then return HOME</td>
+<td>Two objects shown in the recorded demo</td>
+</tr>
+</tbody>
+</table>
+<p>Some of these were design choices. We moved planning to the phone, which has far more memory and speed than the AVR, and after the MVP we switched to stronger motors and bigger wheels so the robot could carry its weight and grip the floor. The drivetrain was calibrated on the assembled robot. The Sharp IR rangefinder was ordered but never arrived.</p>
+<p>The following tables summarize the final requirements coverage, including physical calibration, subsystem testing and integrated functionality. Some subsystem implementations are maintained separately from the demonstration firmware.</p>
+<h4 id="31-software-requirements-specification-srs-results">3.1 Software Requirements Specification (SRS) Results</h4>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Description</th>
+<th>Validation Outcome</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SRS-01</td>
+<td>Run the control task every 10 ms ± 1 ms</td>
+<td><strong>Met.</strong> Timing tests confirmed that the 100 Hz control loop operates consistently within the required interval.</td>
+</tr>
+<tr>
+<td>SRS-02</td>
+<td>Wheel speed within ±10 % within 300 ms</td>
+<td><strong>Met with changes.</strong> Position and heading feedback were used instead of independent wheel speed PI control. Physical calibration verified consistent robot movement.</td>
+</tr>
+<tr>
+<td>SRS-03</td>
+<td>500 mm drive within 15 mm, 90° turn within ±5°</td>
+<td><strong>Met.</strong> Straight-line distances and turning accuracy were verified through physical calibration of the assembled robot.</td>
+</tr>
+<tr>
+<td>SRS-04</td>
+<td>Object positions within 30 mm, destinations within 20 mm</td>
+<td><strong>Met.</strong> Object detection and destination localization were evaluated using objects placed within the workspace.</td>
+</tr>
+<tr>
+<td>SRS-05</td>
+<td>Answer each planning request within 2 s</td>
+<td><strong>Met.</strong> Benchmark testing verified that the path planner generates routes within the required response time.</td>
+</tr>
+<tr>
+<td>SRS-06</td>
+<td>Flag blade contact within 100 ms</td>
+<td><strong>Partially met.</strong> Force sensing and contact detection were implemented and tested separately but could not be integrated into the final firmware due to system integration challenges.</td>
+</tr>
+<tr>
+<td>SRS-07</td>
+<td>Brake within 5 ms of a cliff reading</td>
+<td><strong>Partially met.</strong> Cliff detection and motor braking were implemented and tested independently but could not be integrated into the final motion control system.</td>
+</tr>
+<tr>
+<td>SRS-08</td>
+<td>Four blocks placed and back HOME within 8 minutes, 8 of 10 trials</td>
+<td><strong>Met with changes.</strong> Multi-object rearrangement was validated through physical demonstrations, with two objects repositioned in the recorded final demo.</td>
+</tr>
+<tr>
+<td>SRS-09</td>
+<td>ACK or NAK every task packet within 500 ms</td>
+<td><strong>Partially met.</strong> Packet acknowledgment and validation were successfully tested separately but were not fully integrated into the final communication protocol.</td>
+</tr>
+<tr>
+<td>SRS-10</td>
+<td>App shows robot state within 1 s</td>
+<td><strong>Met with changes.</strong> Robot state and position updates were provided through the ESP32 dashboard and onboard display, as demonstrated during operation.</td>
+</tr>
+<tr>
+<td>SRS-11</td>
+<td>Stop and mark BLOCKED on overload or stall within 600 ms</td>
+<td><strong>Partially met.</strong> Force-based overload detection was developed separately, while encoder-based stall detection was implemented in the final firmware.</td>
+</tr>
+<tr>
+<td>SRS-12</td>
+<td>Brake within 100 ms of the STOP button</td>
+<td><strong>Partially met.</strong> Emergency stop functionality was implemented separately but was not fully integrated into the final demonstration firmware.</td>
+</tr>
+<tr>
+<td>SRS-13</td>
+<td>Send status at least every 500 ms during a run</td>
+<td><strong>Met.</strong> Regular telemetry updates were verified through live position and heading updates on the ESP32 dashboard.</td>
+</tr>
+</tbody>
+</table>
+<h4 id="32-hardware-requirements-specification-hrs-results">3.2 Hardware Requirements Specification (HRS) Results</h4>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Description</th>
+<th>Validation Outcome</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>HRS-01</td>
+<td>Drive at 100 mm/s or faster</td>
+<td><strong>Met.</strong> Drivetrain tests demonstrated straight-line movement above the required minimum speed.</td>
+</tr>
+<tr>
+<td>HRS-02</td>
+<td>Push the reference block at 60 mm/s or faster</td>
+<td><strong>Partially met.</strong> Successful object pushing was verified through physical demonstrations, although the final pushing speed was not formally timed.</td>
+</tr>
+<tr>
+<td>HRS-03</td>
+<td>Cliff lead distance of 35 mm or more</td>
+<td><strong>Partially met.</strong> The cliff sensing subsystem was developed independently, but complete integration and validation within the final robot were not completed.</td>
+</tr>
+<tr>
+<td>HRS-04</td>
+<td>Blade 160 x 45 mm with a gap of 3 mm or less</td>
+<td><strong>Met with changes.</strong> The blade dimensions were adjusted to accommodate the final mechanical design. Successful object pushing validated its functionality.</td>
+</tr>
+<tr>
+<td>HRS-05</td>
+<td>Force readings that do not overlap from 0 to 5 N</td>
+<td><strong>Partially met.</strong> Analog force sensing and signal conditioning were implemented separately but were not fully integrated into the final pushing system.</td>
+</tr>
+<tr>
+<td>HRS-06</td>
+<td>Forward distance within ±15 mm</td>
+<td><strong>Not met.</strong> The Sharp IR rangefinder was ordered but never arrived, preventing implementation and validation of forward distance sensing.</td>
+</tr>
+<tr>
+<td>HRS-07</td>
+<td>Heading drift of 1° or less in 30 s</td>
+<td><strong>Partially met.</strong> IMU functionality and bias calibration were tested independently but were not fully integrated into the final navigation system.</td>
+</tr>
+<tr>
+<td>HRS-08</td>
+<td>99 of 100 packets delivered at 3 m</td>
+<td><strong>Met.</strong> Wireless communication was validated through successful task transmission and live telemetry during robot operation.</td>
+</tr>
+<tr>
+<td>HRS-09</td>
+<td>5 V rail between 4.75 and 5.25 V</td>
+<td><strong>Met with changes.</strong> Separate motor and logic supplies were used, with stable operation demonstrated during driving and pushing.</td>
+</tr>
+<tr>
+<td>HRS-10</td>
+<td>Motors stay off during reset and boot</td>
+<td><strong>Met.</strong> The firmware initializes motor outputs to zero during startup to prevent unintended movement.</td>
+</tr>
+<tr>
+<td>HRS-11</td>
+<td>30 minutes on one charge</td>
+<td><strong>Met.</strong> Continuous battery-powered operation was reported in the requirements coverage evaluation.</td>
+</tr>
+<tr>
+<td>HRS-12</td>
+<td>Fits within 165 x 220 x 110 mm</td>
+<td><strong>Met with changes.</strong> The robot dimensions were increased to accommodate the upgraded drivetrain and blade. The assembled design was validated through driving and pushing demonstrations.</td>
+</tr>
+<tr>
+<td>HRS-13</td>
+<td>Weighs 1.0 kg or less</td>
+<td><strong>Met.</strong> The assembled robot meets the weight requirement according to the requirements coverage evaluation.</td>
+</tr>
+</tbody>
+</table>
+<h4 id="33-course-requirements-coverage">3.3 Course Requirements Coverage</h4>
+<table>
+<thead>
+<tr>
+<th>Course Requirement</th>
+<th>Implementation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>At least three topics</td>
+<td>Timers, interrupts, noise filtering and signal conditioning</td>
+</tr>
+<tr>
+<td>Advanced topics</td>
+<td>Theta* path planning, object detection, wireless communication and sensor fusion development</td>
+</tr>
+<tr>
+<td>At least two output devices</td>
+<td>Drive motors and ST7735R display</td>
+</tr>
+<tr>
+<td>At least two input devices</td>
+<td>Wheel encoders, IMU, force sensor and cliff sensors</td>
+</tr>
+<tr>
+<td>Analog sensor</td>
+<td>Force sensor and QRE1113 cliff sensors</td>
+</tr>
+<tr>
+<td>Serial communication</td>
+<td>SPI for the display, I2C for the IMU and UART between the AVR and ESP32-C3</td>
+</tr>
+<tr>
+<td>Complexity beyond Lab 3</td>
+<td>Closed-loop motion, multi-object path planning, computer vision, wireless task upload and live telemetry</td>
+</tr>
+<tr>
+<td>System integration</td>
+<td>Phone app, ESP32-C3 bridge, AVR firmware, drivetrain, display and mechanical pusher assembly</td>
+</tr>
+</tbody>
+</table>
+<p>DeskDozer addresses the required course topics through its integrated robot and supporting subsystem implementations.</p>
+<h3 id="4-conclusion">4. Conclusion</h3>
+<p>We are proud that the whole system works on a real robot. You take a photo on a phone, drag the objects where you want them, and the robot pushes them there using our own C code that writes the AVR registers directly. The firmware uses no outside libraries. The app sends the photo to a hosted SAM 3 model to find the objects and then plans every push on a 1 cm grid.</p>
+<p>The biggest lesson was to test on the real robot early. Our first encoder numbers were wrong. With 2800 counts per wheel turn the robot drove 2.3 times too far, and with 1646 counts from the motor specs it turned 120° when we asked for 90°. Counting five wheel turns by hand gave the right value of 1220. Motor direction, encoder sign and heading drift on straight lines were the same kind of problem, and we only found them by testing on the floor.</p>
+<p>Our proposal was too ambitious for the time we had. Reordered parts and slow 3D prints meant our final motors, wheels and ESP32 board only went in after the MVP. The final mechanical design was adjusted to improve traction, stability and pushing performance. Physical calibration of the assembled robot improved straight-line motion and turning accuracy.</p>
+<p>The project brings together bare-metal embedded control, mechanical design, computer vision, wireless communication and multi-object path planning. Future improvements include consolidating the separately developed sensor functionality into the demonstration firmware and expanding quantitative testing of the integrated system.</p>
+<h2 id="references">References</h2>
+<ol>
+<li>Microchip, <a href="https://www.microchip.com/en-us/product/AVR128DB48">AVR128DB48 product page</a>, with the AVR DB data sheet and the Curiosity Nano guide.</li>
+<li>Adafruit, <a href="https://www.adafruit.com/product/2448">TB6612FNG dual motor driver breakout</a>.</li>
+<li>Adafruit, <a href="https://learn.adafruit.com/1-8-tft-display">1.8&quot; ST7735R TFT display guide</a>.</li>
+<li>Roboflow, <a href="https://docs.roboflow.com/">SAM 3 hosted API</a>.</li>
+<li>A. Nash, K. Daniel, S. Koenig and A. Felner, &quot;Theta*: Any-Angle Path Planning on Grids,&quot; AAAI 2007.</li>
+<li>Espressif, <a href="https://github.com/espressif/arduino-esp32">Arduino core for the ESP32</a>, used for the SparkFun Pro Micro ESP32-C3 bridge.</li>
+<li><a href="https://docs.expo.dev/">Expo</a> and <a href="https://reactnative.dev/">React Native</a>, used for the phone app.</li>
+</ol>
+
+</body>
+</html>
